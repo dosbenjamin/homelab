@@ -6,7 +6,7 @@ The first use case is an automated media center (Jellyfin, the Arr applications,
 
 ## Status
 
-The repository contains the initial `homelab-pi` host configuration (Raspberry Pi 4, SD-card boot, Ethernet DHCP), but no installation image has been built or flashed and no media stack is deployed. RAM and remaining hardware inventory are pending. See [ROADMAP.md](ROADMAP.md) for current status and the next action.
+The repository contains the initial `homelab-pi` host configuration for a Raspberry Pi 4 Model B Rev 1.1 (4 GiB RAM, SD-card boot, `end0` Ethernet DHCP). The configured image has been built, flashed and booted, and temporary LAN SSH provisioning access is verified. No service is deployed yet; storage layout is recorded (29.7 GiB SD card) and hardware-specific tuning decisions remain open.
 
 ## Direction
 

@@ -2,6 +2,12 @@
 #
 # Host-specific hardware, network and identity settings live here; reusable
 # modules remain host-independent.
+#
+# Recorded inventory (2026-12-25):
+# - Raspberry Pi 4 Model B Rev 1.1, 4 GiB RAM (3.7 GiB visible, no swap)
+# - SD-card boot; Ethernet interface end0 using DHCP
+# - 29.7 GiB SD card: mmcblk0p1 30 MiB vfat firmware, mmcblk0p2 29.7 GiB ext4 root
+# - NixOS 26.11 (26.11.20261223.a70507a), Linux 6.18.70 aarch64
 _: {
   system.stateVersion = "26.11";
 

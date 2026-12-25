@@ -6,12 +6,12 @@ This file is the resumable source of truth for delivery status. Architecture and
 
 ## Resume here
 
-- Current milestone: M0 — Repository bootstrap and architecture (done)
-- Current task: M1 — provisioning public key rotated before first flash after the original private key was lost; rebuild the `homelab-pi` image, then flash and boot-test
-- Next milestone: M1 — Hardware inventory and NixOS installation
-- Blockers: flash/boot verification and first-boot hardware inventory (RAM and exact board revision) are pending
-- Next action: rerun `./scripts/build-install-image.sh homelab-pi ~/Downloads`, verify the new SHA-256 checksum, then flash the SD card (with approval) and verify headless LAN SSH with the new provisioning key
-- Last validation: `./scripts/validate.sh` passed on 2026-12-25 (aarch64-linux built, including `nixosConfigurations.homelab-pi` evaluation with the rotated provisioning key); the image built before the key rotation must be rebuilt; not yet flashed or boot-tested
+- Current milestone: M1 — Hardware inventory and NixOS installation (in progress)
+- Current task: M1 — full host inventory recorded (Raspberry Pi 4 Model B Rev 1.1, 4 GiB RAM, 29.7 GiB SD card with 30 MiB firmware and ext4 root, `end0` Ethernet DHCP, NixOS 26.11/Linux 6.18.70); test a NixOS rebuild and generation rollback, then record installation/recovery notes
+- Next milestone: M2 — Host foundation
+- Blockers: rebuild/rollback verification and installation/recovery notes remain pending
+- Next action: test a NixOS rebuild from the Mac onto `homelab-pi`, verify generation rollback, and record the installation and recovery notes
+- Last validation: `./scripts/validate.sh` passed on 2026-12-25 (aarch64-linux built); configured image built on the Mac Linux builder, booted on the Pi, and temporary LAN SSH verified with the rotated provisioning key
 
 ## Milestones
 
@@ -31,11 +31,11 @@ Done when: `./scripts/validate.sh` passes and the roadmap records the result and
 
 ### M1 — Hardware inventory and NixOS installation
 
-Status: In progress — host configuration and image built; flash/boot verification pending
+Status: In progress — inventory complete, NixOS booted and LAN SSH verified; rebuild/rollback test and notes pending
 
 Outcome: the Raspberry Pi runs NixOS with a reproducible, verified installation path and temporary key-based provisioning access on the private network.
 
-- [ ] Complete host inventory (hostname `homelab-pi`, Raspberry Pi 4, SD-card boot and Ethernet recorded; RAM and exact board revision pending)
+- [x] Complete host inventory — Raspberry Pi 4 Model B Rev 1.1, 4 GiB RAM (3.7 GiB visible, no swap), 29.7 GiB SD card (`mmcblk0p1` 30 MiB vfat firmware, `mmcblk0p2` 29.7 GiB ext4 root), `end0` Ethernet DHCP, NixOS 26.11/Linux 6.18.70
 - [x] Record admin user, temporary provisioning SSH public key, timezone and locale
 - [x] Add `hosts/homelab-pi` using the base module, SD-card boot, Ethernet DHCP, SSH hardening and temporary provisioning access
 - [x] Choose host-specific images built from the flake for fresh installs (ADR 0006)
@@ -43,9 +43,10 @@ Outcome: the Raspberry Pi runs NixOS with a reproducible, verified installation 
 - [x] Verify the pinned NixOS 26.11 `sd-card` image includes Raspberry Pi 4 support (U-Boot, Pi 4 DTBs, generic kernel and extlinux); boot test still required
 - [x] Configure a Linux builder for building the `aarch64-linux` image from macOS
 - [x] Build the configured `homelab-pi` SD-card image on macOS through the Linux builder
-- [ ] Flash and boot-test the configured image on the exact Pi model and storage medium, including headless first-boot LAN provisioning
-- [ ] Install NixOS and verify boot and generation rollback
-- [ ] Verify temporary key-based SSH provisioning access on the LAN/private path
+- [x] Flash and boot-test the configured image on the Raspberry Pi 4 and SD card, including headless first-boot LAN provisioning
+- [x] Install NixOS from the configured image
+- [ ] Verify NixOS rebuild and generation rollback
+- [x] Verify temporary key-based SSH provisioning access on the LAN/private path
 - [ ] Record installation and recovery notes
 
 Done when: the host boots the declared system, rollback has been tested, and installation facts are captured in `hosts/` and docs. No image is generated with assumed hardware facts.

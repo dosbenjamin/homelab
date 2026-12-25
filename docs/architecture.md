@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-This document describes the target architecture and the constraints that apply now. The repository contains the initial `hosts/homelab-pi` configuration for a Raspberry Pi 4 booting from SD with Ethernet DHCP, but no installation image has been built or flashed and no service is deployed. RAM and remaining hardware-specific decisions stay open until the inventory is complete.
+This document describes the target architecture and the constraints that apply now. The repository contains the initial `hosts/homelab-pi` configuration for a Raspberry Pi 4 Model B Rev 1.1 with 4 GiB RAM, SD-card boot and `end0` Ethernet DHCP. The configured image has been built, flashed and booted, and temporary LAN SSH provisioning access is verified. No service is deployed yet; storage layout is recorded (29.7 GiB SD card) and hardware-specific tuning decisions remain open.
 
 The homelab is personal infrastructure. The automated media center is its first use case; additional services, x86-64 hosts and virtual machines may follow. The architecture should stay small and grow only when a real requirement appears.
 
