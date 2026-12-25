@@ -6,7 +6,7 @@ The first use case is an automated media center (Jellyfin, the Arr applications,
 
 ## Status
 
-The repository contains the initial `homelab-pi` host configuration for a Raspberry Pi 4 Model B Rev 1.1 (4 GiB RAM, SD-card boot, `end0` Ethernet DHCP). The configured image has been built, flashed and booted, and temporary LAN SSH provisioning access is verified. No service is deployed yet; storage layout is recorded (29.7 GiB SD card) and hardware-specific tuning decisions remain open.
+The repository contains the initial `homelab-pi` host configuration for a Raspberry Pi 4 Model B Rev 1.1 (4 GiB RAM, SD-card boot, `end0` Ethernet DHCP). The configured image has been built, flashed and booted, temporary LAN SSH provisioning access is verified, and remote NixOS rebuilds from the Mac with generation rollback are verified. No service is deployed yet; storage layout is recorded (29.7 GiB SD card) and hardware-specific tuning decisions remain open. See [docs/installation-and-recovery.md](docs/installation-and-recovery.md) for installation and recovery procedures.
 
 ## Direction
 
@@ -68,6 +68,7 @@ Building an `aarch64-linux` image on macOS requires a configured Linux builder (
 ## Documentation
 
 - [Architecture](docs/architecture.md)
+- [Installation and recovery](docs/installation-and-recovery.md)
 - [Architecture decision records](docs/decisions)
 - [Roadmap](ROADMAP.md)
 - [Agent instructions](AGENTS.md)

@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-This document describes the target architecture and the constraints that apply now. The repository contains the initial `hosts/homelab-pi` configuration for a Raspberry Pi 4 Model B Rev 1.1 with 4 GiB RAM, SD-card boot and `end0` Ethernet DHCP. The configured image has been built, flashed and booted, and temporary LAN SSH provisioning access is verified. No service is deployed yet; storage layout is recorded (29.7 GiB SD card) and hardware-specific tuning decisions remain open.
+This document describes the target architecture and the constraints that apply now. The repository contains the initial `hosts/homelab-pi` configuration for a Raspberry Pi 4 Model B Rev 1.1 with 4 GiB RAM, SD-card boot and `end0` Ethernet DHCP. The configured image has been built, flashed and booted, temporary LAN SSH provisioning access is verified, and remote NixOS rebuilds from the Mac with generation rollback are verified. No service is deployed yet; storage layout is recorded (29.7 GiB SD card) and hardware-specific tuning decisions remain open. Operational procedures are in [installation-and-recovery.md](installation-and-recovery.md).
 
 The homelab is personal infrastructure. The automated media center is its first use case; additional services, x86-64 hosts and virtual machines may follow. The architecture should stay small and grow only when a real requirement appears.
 
@@ -40,7 +40,7 @@ Rules for reusable modules:
 
 ### Current base module
 
-`modules/base` only configures Nix daemon hygiene: Flakes, store optimisation and bounded garbage collection. `tests/base-eval.nix` is an evaluation-only fixture, not a deployable host. Boot, storage, networking, SSH, users and temporary provisioning access for `homelab-pi` live in `hosts/homelab-pi`; they move into reusable modules only when a second host has the same need. Secrets are added in M3.
+`modules/base` only configures Nix daemon hygiene: Flakes, store optimisation, bounded garbage collection and wheel-group Nix daemon trust so Mac administrators can copy closures for remote deployment. `tests/base-eval.nix` is an evaluation-only fixture, not a deployable host. Boot, storage, networking, SSH, users and temporary provisioning access for `homelab-pi` live in `hosts/homelab-pi`; they move into reusable modules only when a second host has the same need. Secrets are added in M3.
 
 ## NixOS and dependency management
 

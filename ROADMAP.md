@@ -6,12 +6,12 @@ This file is the resumable source of truth for delivery status. Architecture and
 
 ## Resume here
 
-- Current milestone: M1 — Hardware inventory and NixOS installation (in progress)
-- Current task: M1 — Mac deployment tooling is ready (Home Manager `nixos-rebuild` launcher and declarative `~/.ssh/config` alias `homelab-pi`); base module trusts `@wheel` for remote Nix imports. Bootstrap the Pi once locally, then test a remote rebuild and generation rollback
-- Next milestone: M2 — Host foundation
-- Blockers: the Pi must activate `trusted-users` through a one-time local rebuild before Mac-to-Pi closure import works; rebuild/rollback verification and installation/recovery notes remain pending
-- Next action: commit the base-module change, archive the repo to the Pi, run `sudo nixos-rebuild switch --flake path:/tmp/homelab-bootstrap#homelab-pi` once, then run a remote `nixos-rebuild switch` from the Mac, test `--rollback`, and record the installation and recovery notes
-- Last validation: `./scripts/validate.sh` passed on 2026-12-25 (aarch64-linux built); configured image built on the Mac Linux builder, booted on the Pi, and temporary LAN SSH verified with the rotated provisioning key
+- Current milestone: M2 — Host foundation (not started)
+- Current task: M2 — review the host foundation checklist against the existing configuration and choose the first change supported by measured facts
+- Next milestone: M3 — Secrets and private remote access
+- Blockers: storage, swap and tuning decisions require workload measurements; M3 depends on M2
+- Next action: assess M2 checklist items (storage/mounts, tuning, firewall, SSH hardening, admin setup, minimal services) and plan the first measured change
+- Last validation: `./scripts/validate.sh` passed on 2026-12-25 after documentation updates; remote rebuild from the Mac (generation 3) and rollback to generation 2 verified on `homelab-pi`
 
 ## Milestones
 
@@ -31,9 +31,12 @@ Done when: `./scripts/validate.sh` passes and the roadmap records the result and
 
 ### M1 — Hardware inventory and NixOS installation
 
-Status: In progress — inventory complete, NixOS booted and LAN SSH verified; rebuild/rollback test and notes pending
+Status: Done (2026-12-25)
 
-Outcome: the Raspberry Pi runs NixOS with a reproducible, verified installation path and temporary key-based provisioning access on the private network.
+Outcome: the Raspberry Pi runs NixOS with a reproducible, verified installation
+path, routine remote rebuild/rollback and temporary key-based provisioning
+access on the private network. Procedures are in
+[docs/installation-and-recovery.md](docs/installation-and-recovery.md).
 
 - [x] Complete host inventory — Raspberry Pi 4 Model B Rev 1.1, 4 GiB RAM (3.7 GiB visible, no swap), 29.7 GiB SD card (`mmcblk0p1` 30 MiB vfat firmware, `mmcblk0p2` 29.7 GiB ext4 root), `end0` Ethernet DHCP, NixOS 26.11/Linux 6.18.70
 - [x] Record admin user, temporary provisioning SSH public key, timezone and locale
@@ -45,9 +48,9 @@ Outcome: the Raspberry Pi runs NixOS with a reproducible, verified installation 
 - [x] Build the configured `homelab-pi` SD-card image on macOS through the Linux builder
 - [x] Flash and boot-test the configured image on the Raspberry Pi 4 and SD card, including headless first-boot LAN provisioning
 - [x] Install NixOS from the configured image
-- [ ] Verify NixOS rebuild and generation rollback
+- [x] Verify NixOS rebuild and generation rollback
 - [x] Verify temporary key-based SSH provisioning access on the LAN/private path
-- [ ] Record installation and recovery notes
+- [x] Record installation and recovery notes
 
 Done when: the host boots the declared system, rollback has been tested, and installation facts are captured in `hosts/` and docs. No image is generated with assumed hardware facts.
 
