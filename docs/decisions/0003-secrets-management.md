@@ -13,13 +13,13 @@ Use sops-nix with age.
 
 - Encrypted sops manifests may be committed under `secrets/`.
 - Each host decrypts only the secrets it needs. Host age private keys and decrypted values stay outside the repository.
-- Provide a recovery recipient so loss of a host key does not make secrets unrecoverable.
+- The operator chose to back up the Pi age identity as a passphrase-encrypted file and store the passphrase separately. SOPS manifests for the Pi target the Pi recipient alone. See the [backup and recovery procedure](../installation-and-recovery.md#age-identities-and-recovery).
 - Inject decrypted values as files or systemd credentials rather than plaintext Nix string values in the store.
 - No secret material is provisioned until the real host and its age recipient exist.
 
 ## Consequences
 
 - Secret changes are reviewable as encrypted diffs and follow the same Git workflow as configuration.
-- The host age key is a recovery-critical item and needs an explicit backup procedure.
+- After loss of the Pi key, recovery requires both the encrypted backup and its passphrase. If both the original identity and access to its backup are lost, credentials must be reissued and secrets encrypted for a new identity.
 - Rotating credentials requires re-encrypting and deploying the affected secrets.
 - Cloudflare API tokens and tunnel credentials will follow the same mechanism.

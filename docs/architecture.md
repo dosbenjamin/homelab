@@ -29,7 +29,7 @@ scripts/    Validation and operational tooling
 tests/      Evaluation checks and, later, integration tests
 ```
 
-Only `docs/`, `hosts/`, `modules/`, `scripts/` and `tests/` currently have content. Empty future directories are not created.
+The web tunnel credential is encrypted under `secrets/`. Empty future directories are not created.
 
 Rules for reusable modules:
 
@@ -40,7 +40,7 @@ Rules for reusable modules:
 
 ### Current base module
 
-`modules/base` only configures Nix daemon hygiene: Flakes, store optimisation, bounded garbage collection and wheel-group Nix daemon trust so Mac administrators can copy closures for remote deployment. `tests/base-eval.nix` is an evaluation-only fixture, not a deployable host. Boot, storage, networking, SSH, users and temporary provisioning access for `homelab-pi` live in `hosts/homelab-pi`; they move into reusable modules only when a second host has the same need. Secrets are added in M3.
+`modules/base` only configures Nix daemon hygiene: Flakes, store optimisation, bounded garbage collection and wheel-group Nix daemon trust so Mac administrators can copy closures for remote deployment. `tests/base-eval.nix` is an evaluation-only fixture, not a deployable host. Boot, storage, networking, SSH, users and temporary provisioning access for `homelab-pi` live in `hosts/homelab-pi`; they move into reusable modules only when a second host has the same need. M3 adds sops-nix and the web tunnel credential to the Pi configuration.
 
 ## NixOS and dependency management
 
@@ -72,7 +72,7 @@ Cloudflare Access for Infrastructure is used for privileged SSH and supported in
 - Prefer short-lived SSH certificates issued through Access for Infrastructure instead of long-lived SSH keys. The target SSH daemon trusts the Cloudflare SSH CA, and Unix principals and Access policies are kept minimal.
 - Access to target ports, protocols and Unix users is restricted to what each administrator needs, and sessions are auditable through Cloudflare logs.
 - Browser-rendered terminals are optional and should only be enabled if needed.
-- Cloudflare documents that Access for Infrastructure uses the Cloudflare One Client on user devices and a Cloudflare Tunnel connector on the server. During M3, decide whether the infrastructure target can use a separate connector or coexist on a connector while keeping web routes and infrastructure targets/policies distinct. Either way, SSH is not exposed as a generic private-network route through the web tunnel.
+- Access for Infrastructure uses a dedicated Cloudflare Tunnel connector on the Pi, with separate credentials, targets and policies. See [ADR 0004](decisions/0004-private-remote-access.md).
 - Application access to Jellyfin, Seerr or the Arr services remains governed by their own authentication; infrastructure access policies do not replace it.
 - A break-glass administration path must be documented and tested before relying solely on Access for Infrastructure. It must not introduce a public SSH port. The mechanism is chosen during M3 (for example an offline recovery credential restricted to the private LAN, or local console access).
 - The SSH server and access policies are part of the host's configuration-as-code where supported; Cloudflare-side target, policy and CA configuration is documented as external control-plane state.
@@ -107,10 +107,10 @@ No public SSH port is opened by default.
 ## Secrets
 
 - sops-nix with age encrypts secret values in the repository.
-- Host age private keys and decrypted secret files never enter Git.
+- Host age private keys and decrypted secret files never enter Git. The Pi uses a dedicated age identity, with backup and recovery documented in the [age identity procedure](installation-and-recovery.md#age-identities-and-recovery).
 - Generated install images exclude host age private keys, Cloudflare tunnel credentials and other secrets; those are provisioned after boot outside Git.
 - API keys, service credentials and Cloudflare tunnel credentials are injected from files or systemd credentials; they are not placed in the Nix store as plaintext values.
-- Losing a host key must be recoverable through an explicit recovery recipient; this is part of the secrets setup task, not assumed.
+- The Pi identity can be restored from its passphrase-encrypted backup. Its public recipient is the sole SOPS recipient for Pi secrets. See [ADR 0003](decisions/0003-secrets-management.md).
 
 ## Storage and state
 

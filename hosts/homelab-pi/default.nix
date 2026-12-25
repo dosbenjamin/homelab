@@ -8,7 +8,13 @@
 # - SD-card boot; Ethernet interface end0 using DHCP
 # - 29.7 GiB SD card: mmcblk0p1 30 MiB vfat firmware, mmcblk0p2 29.7 GiB ext4 root
 # - NixOS 26.11 (26.11.20261223.a70507a), Linux 6.18.70 aarch64
-_: {
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
+{
   system.stateVersion = "26.11";
 
   # SD-card boot through U-Boot and generic extlinux, using the `sd-card` image
@@ -70,6 +76,36 @@ _: {
   # Temporary passwordless sudo for the headless provisioning key. Revisit
   # together with the Access for Infrastructure and break-glass design in M3.
   security.sudo.wheelNeedsPassword = false;
+
+  sops.age = {
+    keyFile = "/var/lib/sops-nix/age-key.txt";
+    sshKeyPaths = [ ];
+  };
+  sops.gnupg.sshKeyPaths = [ ];
+
+  sops.secrets.cloudflared-web-token = {
+    sopsFile = ../../secrets/cloudflared-web.json;
+    format = "binary";
+    restartUnits = [ "cloudflared-web.service" ];
+  };
+
+  systemd.services.cloudflared-web = lib.mkIf (config.sops.secrets ? cloudflared-web-token) {
+    description = "Cloudflare Tunnel for homelab web services";
+    wantedBy = [ "multi-user.target" ];
+    wants = [ "network-online.target" ];
+    after = [ "network-online.target" ];
+    serviceConfig = {
+      DynamicUser = true;
+      LoadCredential = "tunnel-token:${config.sops.secrets.cloudflared-web-token.path}";
+      ExecStart = "${lib.getExe pkgs.cloudflared} tunnel --no-autoupdate run --token-file %d/tunnel-token";
+      Restart = "on-failure";
+      RestartSec = "5s";
+    };
+  };
+
+  # First boot uses LAN provisioning. Secrets are restored before activating
+  # the normal host configuration.
+  image.modules.sd-card.sops.secrets = lib.mkForce { };
 
   time.timeZone = "Europe/Brussels";
   i18n.defaultLocale = "en_US.UTF-8";

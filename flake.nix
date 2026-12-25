@@ -4,6 +4,11 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
 
+    sops-nix = {
+      url = "github:Mic92/sops-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     treefmt-nix = {
       url = "github:numtide/treefmt-nix";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -14,6 +19,7 @@
     {
       self,
       nixpkgs,
+      sops-nix,
       treefmt-nix,
     }:
     let
@@ -51,6 +57,7 @@
         system = "aarch64-linux";
         modules = [
           self.nixosModules.base
+          sops-nix.nixosModules.sops
           ./hosts/homelab-pi
         ];
       };

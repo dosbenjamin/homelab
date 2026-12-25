@@ -6,11 +6,11 @@ This file is the resumable source of truth for delivery status. Architecture and
 
 ## Resume here
 
-- Current milestone: M3 — Secrets and private remote access (not started)
-- Current task: provision host and recovery age recipients
-- Blockers: none recorded
-- Next action: generate the age identities outside Git and document host key recovery
-- Last validation: `./scripts/validate.sh` passed on Linux ARM64. Mac deployment of generation 4, rollback to generation 3 and reactivation of generation 4 verified on the Pi. The operator confirmed live M2 checks after final reactivation.
+- Current milestone: M3 — Secrets and private remote access (in progress)
+- Current task: validate the first SOPS secret and web connector on the Pi.
+- Blockers: Pi activation needs operator approval and access from the Mac. Client overlap and private hostname routing still need testing before adding routes.
+- Next action: test the configuration over LAN SSH from the Mac and confirm the connector reaches Healthy. See [ADR 0004](docs/decisions/0004-private-remote-access.md).
+- Last validation: ARM64 flake checks, a full ARM64 host build and SD image evaluation passed. Pi decryption, connector health and fresh-install restoration remain pending.
 
 ## Milestones
 
@@ -71,17 +71,20 @@ Done when: the host configuration evaluates, the Mac deploys it to the Pi, a fre
 
 ### M3 — Secrets and private remote access
 
-Status: Not started
+Status: In progress
 
 Depends on: M2
 
 Outcome: sops-nix/age is operational and the homelab is reachable privately through the existing Cloudflare Zero Trust organisation.
 
-- [ ] Provision host age recipient and recovery recipient; document host key backup
-- [ ] Provision the host age private key and Cloudflare tunnel credentials on the host outside Git and outside install images
-- [ ] Add sops-nix and encrypt the first secrets
-- [ ] Audit existing Cloudflare tunnels, routes, WARP profiles and CIDR overlap
-- [ ] Choose a dedicated homelab tunnel or a verified existing tunnel and document the Cloudflare-side changes; decide whether infrastructure targets need a separate connector
+- [x] Provision the Pi age recipient and verify its encrypted backup
+- [x] Provision the Pi age key outside Git and install images
+- [x] Encrypt the web tunnel token and configure runtime delivery through sops-nix
+- [x] Pin sops-nix and configure the Pi to use its dedicated age identity
+- [ ] Verify first secret decryption and connector activation on the Pi
+- [x] Inventory existing tunnels, routes and the WARP profile. Four non-overlapping server routes in the default virtual network use external VPS connectors.
+- [ ] Verify routing and CIDR overlap for the chosen destinations from the test client
+- [x] Select dedicated Pi tunnels for web and Access for Infrastructure and record the design
 - [ ] Configure `cloudflared` and narrowly scoped private route(s) for web panels and pages only, with encrypted credentials
 - [ ] Configure Cloudflare Access for Infrastructure for SSH (SSH CA trust, device client, Access policies, audit logging) with separate targets/policies, and remove temporary provisioning keys
 - [ ] Document and test a non-public break-glass administration path

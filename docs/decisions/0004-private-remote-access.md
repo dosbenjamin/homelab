@@ -17,8 +17,8 @@ Use private-by-default remote access through the existing Cloudflare Zero Trust 
 
 - Reuse the existing organisation and enrolled device identities; do not create a parallel VPN system by default.
 - Run `cloudflared` on a homelab host and expose only the web panels and pages through narrowly scoped private routes. Prefer exact private hostnames; do not publish a broad LAN CIDR route by default.
-- Keep SSH out of generic tunnel private-network routes. Access for Infrastructure uses separate infrastructure targets and policies. Because upstream documents that it also requires a Cloudflare Tunnel connector on the server, M3 decides whether to use a separate connector or share a connector while keeping web routes and infrastructure targets/policies distinct.
-- Prefer a dedicated homelab tunnel in the existing organisation. Reuse an existing tunnel only if it already runs on the homelab host and can reach the required network.
+- Use a dedicated tunnel on the Pi for web access. The four existing server connectors run on external VPSs, with no established route to the Pi's LAN. The new tunnel is remotely managed in the existing organisation.
+- Use a separate tunnel on the Pi for Access for Infrastructure, with its own credential, target and policy. Create it when SSH integration begins. This keeps administrative routing out of the web tunnel and lets either credential be rotated independently.
 - Audit existing routes and tunnels before adding anything; avoid CIDR overlap and document Cloudflare-side changes.
 - WARP enrollment, identity and device revocation are part of the security boundary. Keep application authentication enabled and use Gateway or Access policies where they add value.
 - Use Access for Infrastructure for privileged SSH and supported infrastructure targets. Administrators connect through the Cloudflare One Client; Access policies use the existing identity provider, with MFA and device posture where available. The target trusts the Cloudflare SSH CA and issues short-lived certificates, with audit logging.
@@ -30,13 +30,29 @@ Use private-by-default remote access through the existing Cloudflare Zero Trust 
 
 Cloudflare-side configuration is external to Nix. It is documented in the repository; Terraform/OpenTofu may be introduced later only if justified.
 
+## M3 rollout
+
+The reported WARP profile uses Exclude mode. Its exclusions cover the Pi's last
+known LAN address and allow the four existing server routes through WARP. Begin
+with an empty web tunnel named `homelab-pi-web`. Install the connector through
+NixOS after encrypting its tunnel token with the Pi's age recipient. The pinned
+NixOS module takes a locally managed JSON credential. For this remotely managed
+tunnel, use the pinned native `cloudflared` package with a systemd credential
+and `tunnel run --token-file`.
+
+Before adding a route, verify private hostname resolution, the Gateway proxy
+and the IP range used for initial hostname resolution on the enrolled test
+device. Prefer an exact hostname for the first web test. Check client network
+overlap before adding any IP route. For SSH, select a dedicated infrastructure
+target after verifying the routing requirements for the chosen target type.
+
 ## Consequences
 
 - No public attack surface is created for private services, and access is tied to enrolled devices.
 - The homelab depends on an external control plane and connector; the connector and credentials must be monitored and backed up/recoverable.
 - SSH administration now depends on Cloudflare Access and the configured identity provider; the break-glass path and recovery documentation are mandatory, not optional.
 - Services reached through CIDR routes may need non-loopback bindings or a local reverse proxy, which changes Nixflix and firewall configuration; exact hostname routing reduces that exposure.
-- Keeping the web tunnel limited to web panels and pages may require a separate `cloudflared` connector for Access for Infrastructure targets, with its own credentials and monitoring.
+- Separate web and infrastructure connectors require two services and credentials to monitor.
 - The tunnel is an outbound connection, so split-tunnel and DNS configuration on client devices must be maintained.
 - Reusing an existing organisation reduces setup but shared profile changes require care.
 
@@ -46,3 +62,5 @@ Cloudflare-side configuration is external to Nix. It is documented in the reposi
 - <https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/use-cases/ssh/ssh-infrastructure-access/>
 - <https://developers.cloudflare.com/cloudflare-one/team-and-resources/devices/cloudflare-one-client/>
 - <https://developers.cloudflare.com/fundamentals/reference/policies-compliances/delivering-videos-with-cloudflare/>
+- <https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/private-net/cloudflared/connect-private-hostname/>
+- <https://developers.cloudflare.com/tunnel/reference/run-parameters/>

@@ -176,3 +176,89 @@ generations roll back the system closure only, not application state or media.
 - Generation 3: remote rebuild from the Mac with a temporary
   `/etc/homelab/m1-rebuild-test` marker containing `ok`.
 - Rollback from generation 3 to generation 2 via the Mac succeeded.
+
+## Age identities and recovery
+
+The Pi uses a dedicated age identity at `/var/lib/sops-nix/age-key.txt`.
+The directory is root-owned with mode `0700` and the key has mode `0600`.
+Provision it after boot. sops-nix uses this file and does not import the
+machine's SSH host keys. The Pi's public recipient is the only SOPS recipient
+for its secrets. Recovery uses the passphrase-encrypted copy of the Pi identity
+and its separately stored passphrase. See
+[ADR 0003](decisions/0003-secrets-management.md).
+
+Use `nix shell --inputs-from . nixpkgs#age` from a checkout of this repository
+to obtain the pinned `age` tools. Run the following in a Pi shell with
+`age-keygen` available. Resolve its path before invoking sudo so the command
+works when age is provided by a Nix shell.
+
+```sh
+age_keygen="$(command -v age-keygen)"
+sudo install -d -o root -g root -m 0700 /var/lib/sops-nix
+sudo sh -c 'umask 077; exec "$1" -o /var/lib/sops-nix/age-key.txt' sh "$age_keygen"
+sudo "$age_keygen" -y /var/lib/sops-nix/age-key.txt
+```
+
+If the key already exists, read its public recipient with the last command.
+`age-keygen -o` refuses to overwrite an existing identity. Record the
+`age1…` recipient for the future `.sops.yaml` creation rule.
+
+On the Mac, pipe the key over the trusted provisioning connection into
+`age -p` and store the passphrase separately.
+
+```sh
+ssh -T homelab-pi 'sudo -n cat /var/lib/sops-nix/age-key.txt' |
+  age -p -o "$HOME/homelab-pi.agekey.age"
+```
+
+Store the encrypted file in the chosen backup location. Set `backup_file` to
+the stored copy and verify that the resulting recipient matches the Pi.
+
+```sh
+age -d "$backup_file" |
+  age-keygen -y
+```
+
+After a reinstall, restore the verified backup over the available trusted LAN
+provisioning path before activating a generation with declared secrets. Confirm
+that the backup decrypts to the recorded public recipient first. The remote
+shell refuses to overwrite an existing identity. Run from the Mac in a
+`bash` or `zsh` shell with the pinned age tools available.
+
+```sh
+(
+  set -e
+  set -o pipefail
+  age -d "$backup_file" |
+    ssh -T homelab-pi "sudo -n sh -c 'set -C; umask 077; install -d -o root -g root -m 0700 /var/lib/sops-nix && cat > /var/lib/sops-nix/age-key.txt'"
+)
+```
+
+Re-derive the recipient on the Pi and compare it with the recorded value
+before activation. If the transfer fails, inspect the destination for a partial
+file before retrying. Verify that activation installs the declared secrets
+without printing their values.
+
+If the original identity and access to the backup are both lost, generate a
+new identity and reissue the affected credentials before encrypting them for
+the new recipient. If the old private identity may have been exposed, rotate
+the affected credentials and encrypt the replacements using a new SOPS data
+key and the new recipient.
+
+## Verify the web tunnel connector
+
+The SD-card image uses LAN provisioning. The normal host generation installs
+the encrypted web tunnel token through sops-nix and passes it to
+`cloudflared-web.service` via a systemd credential. Restore the Pi identity
+before activating that generation on a fresh install.
+
+After a temporary activation from the Mac, check the service and its runtime
+secret over LAN SSH without printing the token:
+
+```sh
+ssh homelab-pi 'sudo -n test -s /run/secrets/cloudflared-web-token && systemctl is-active cloudflared-web.service'
+```
+
+Confirm that the tunnel shows a healthy connector in the Cloudflare dashboard.
+Verify the connector before adding any private web route. See
+[ADR 0004](decisions/0004-private-remote-access.md).

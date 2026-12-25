@@ -32,10 +32,11 @@ Only directories with current content are present.
 ├── hosts/      Host-specific NixOS configurations
 ├── modules/    Reusable NixOS modules
 ├── scripts/    Development and operational utilities
+├── secrets/    Encrypted SOPS manifests
 └── tests/      Validation fixtures
 ```
 
-Custom packages and encrypted secrets will be added under `packages/` and `secrets/` when there is real content for them.
+Custom packages will be added under `packages/` when needed.
 
 ## Validation
 
@@ -75,4 +76,4 @@ Building an `aarch64-linux` image on macOS requires a configured Linux builder (
 
 ## Secrets
 
-Never commit plaintext credentials, private keys or tokens. Encrypted secret material belongs in `secrets/` once sops-nix is configured; host age keys stay outside the repository.
+Never commit plaintext credentials, private keys or tokens. The Pi configuration includes sops-nix. The first encrypted manifest in `secrets/` holds the web tunnel token. See the [age identity and recovery procedure](docs/installation-and-recovery.md#age-identities-and-recovery).
