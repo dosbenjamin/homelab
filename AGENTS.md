@@ -8,7 +8,7 @@ Preserve these intentions:
 
 - The media stack must eventually support per-request VF, VOSTFR, MULTI and VFF/VFQ preferences, quality/resolution choices, subtitle automation and Direct Play on low-power hardware. Only authorized media sources are allowed.
 - The later AI media assistant is unprivileged, separate from infrastructure automation, and limited to narrow media tools. It must never receive root access, unrestricted shell access or infrastructure secrets.
-- Remote access is private by default through the existing Cloudflare Zero Trust organisation (WARP/Cloudflare One Client with Tunnel private network routes). Do not add public hostnames, inbound ports or Tailscale without an explicit decision recorded in an ADR.
+- Remote access is private by default through the existing Cloudflare Zero Trust organisation (WARP/Cloudflare One Client with Tunnel private network routes). Cloudflare Tunnel private routes are scoped to web panels and pages, not broad LAN access. Privileged SSH/administration uses Cloudflare Access for Infrastructure, with a documented and tested break-glass path. Do not add public hostnames, inbound ports or Tailscale without an explicit decision recorded in an ADR.
 
 ## Before changing anything
 

@@ -16,7 +16,7 @@ The repository is at the bootstrap stage. There is no deployable host configurat
 - Native NixOS services first; containers only when they provide a concrete benefit.
 - Declarative application configuration and idempotent API reconciliation where upstream supports it.
 - Secrets encrypted with sops-nix and age, never stored in plaintext.
-- Private remote access through the existing Cloudflare Zero Trust organisation, using WARP/Cloudflare One Client and Tunnel private network routes; public exposure is not the default.
+- Private remote access through the existing Cloudflare Zero Trust organisation, using WARP/Cloudflare One Client and Tunnel private network routes limited to web panels and pages; privileged SSH access uses Cloudflare Access for Infrastructure. Public exposure is not the default.
 - Low-power operation and evidence-based tuning rather than speculative optimisation.
 - A future media assistant, separate from infrastructure automation and restricted to narrowly scoped tools.
 
@@ -49,6 +49,18 @@ nix --extra-experimental-features 'nix-command flakes' fmt
 ```
 
 If the flake files are not yet tracked by Git, pass the working tree explicitly as `path:/absolute/path/to/homelab`.
+
+## Fresh-install image
+
+Once a host exists in `nixosConfigurations`, build a configured SD-card image from the flake:
+
+```sh
+./scripts/build-install-image.sh <host> [output-dir]
+```
+
+The script evaluates the pinned NixOS inputs (fetching them automatically if missing), builds the `sd-card` image variant and copies the artifact to the output directory (current directory by default), printing its SHA-256 checksum. Override the variant with `NIXOS_IMAGE_VARIANT`.
+
+Install images contain public declarative configuration only. Never bake host private keys, Cloudflare tunnel credentials, API tokens or decrypted secrets into an image. See [ADR 0006](docs/decisions/0006-install-images-from-flake.md).
 
 ## Documentation
 

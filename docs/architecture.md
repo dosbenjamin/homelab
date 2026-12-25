@@ -34,6 +34,7 @@ Only `docs/`, `modules/`, `scripts/` and `tests/` currently have content. Empty 
 Rules for reusable modules:
 
 - No hostnames, IP addresses, usernames, SSH keys, credentials, hardware assumptions or absolute host-specific paths.
+- Host-specific identity, including `networking.hostName`, is defined in the host configuration from the recorded inventory; reusable modules do not set a default hostname.
 - Expose settings as module options when a value legitimately varies between hosts. Avoid wrapping trivial options in a new abstraction until a second use exists.
 - Keep the base module limited to settings that are safe and useful on every host.
 
@@ -47,6 +48,7 @@ Rules for reusable modules:
 - `treefmt-nix` is pinned as a tooling input and follows the same nixpkgs pin.
 - `flake.lock` is committed. Updating inputs is a deliberate change validated before deployment.
 - Build closures on a more capable matching-architecture machine where possible; the Pi should not be a primary build machine.
+- Fresh installs use a host-specific image built from the flake with `scripts/build-install-image.sh`; Nix fetches pinned NixOS inputs automatically if they are not cached, and images contain only public declarative configuration. Never embed secrets or host private keys. See [ADR 0006](decisions/0006-install-images-from-flake.md).
 - NixOS generations provide system rollback, but they are not a backup of application state or media.
 
 ## Networking and private remote access
@@ -56,18 +58,33 @@ The default posture is private access, not public hosting.
 - The existing Cloudflare Zero Trust organisation is reused; a new organisation is not created.
 - End-user devices use WARP (Cloudflare One Client) enrolled in that organisation.
 - A `cloudflared` connector runs on the homelab host or another host that can reach the homelab LAN, and connects outward to Cloudflare.
-- Traffic reaches private resources through Cloudflare private network routes. WARP is the client on-ramp; the tunnel is the server-side connector. Neither alone provides the full path.
+- The tunnel's private network routes are scoped to the media center's web panels and pages (Jellyfin, Seerr, Arr/Bazarr UIs and similar HTTP services); they are not a general-purpose route into the homelab LAN. WARP is the client on-ramp; the tunnel is the server-side connector. Neither alone provides the full path.
 - The homelab should normally use a dedicated tunnel in the existing organisation so its routes and credentials have a clear blast radius. An existing tunnel may be reused only if it already runs on the Pi or can correctly reach the homelab network.
+- Do not publish a broad LAN CIDR route by default. Prefer exact private hostnames, or narrowly scoped routes and a local reverse proxy where hostname routing is unavailable.
 - Before adding anything, audit existing tunnels and routes for ownership, reachability and CIDR overlap. Changes to shared WARP device profiles or split tunnels must be additive and tested on one device first.
 - WARP enrollment and device revocation are part of the security boundary. Application authentication remains enabled; Cloudflare Access or Gateway policies add controls where applicable but do not replace application auth.
 
+### Access for Infrastructure
+
+Cloudflare Access for Infrastructure is used for privileged SSH and supported infrastructure administration. It is separate from the web tunnel's private network routes; web panels and pages remain governed by their own application authentication.
+
+- The Cloudflare One Client is required on administrator devices; Access policies use the existing identity provider, with MFA and device posture where available.
+- Prefer short-lived SSH certificates issued through Access for Infrastructure instead of long-lived SSH keys. The target SSH daemon trusts the Cloudflare SSH CA, and Unix principals and Access policies are kept minimal.
+- Access to target ports, protocols and Unix users is restricted to what each administrator needs, and sessions are auditable through Cloudflare logs.
+- Browser-rendered terminals are optional and should only be enabled if needed.
+- Cloudflare documents that Access for Infrastructure uses the Cloudflare One Client on user devices and a Cloudflare Tunnel connector on the server. During M3, decide whether the infrastructure target can use a separate connector or coexist on a connector while keeping web routes and infrastructure targets/policies distinct. Either way, SSH is not exposed as a generic private-network route through the web tunnel.
+- Application access to Jellyfin, Seerr or the Arr services remains governed by their own authentication; infrastructure access policies do not replace it.
+- A break-glass administration path must be documented and tested before relying solely on Access for Infrastructure. It must not introduce a public SSH port. The mechanism is chosen during M3 (for example an offline recovery credential restricted to the private LAN, or local console access).
+- The SSH server and access policies are part of the host's configuration-as-code where supported; Cloudflare-side target, policy and CA configuration is documented as external control-plane state.
+
 ### Addresses and service binding
 
-A private route can use a private IP/CIDR or, where the account and client support it, a private hostname.
+For web panels and pages, a private route can use a private IP/CIDR or, where the account and client support it, a private hostname.
 
 - With a CIDR route, the service or a local reverse proxy must listen on an address reachable in that private range. Services bound only to loopback are not reachable through a CIDR destination.
 - With hostname routing, an ingress rule can forward a private hostname to a loopback service and avoid exposing the LAN address. Which mode is used depends on the verified Cloudflare features and the chosen network design.
 - Direct LAN access should stay local when the client is on site; split tunnels need to avoid unnecessary hairpin traffic.
+- Routes and targets for Access for Infrastructure follow Cloudflare's infrastructure-target routing requirements; they are not opened as generic SSH routes for the LAN.
 
 ### Boundary with Cloudflare configuration
 
@@ -77,16 +94,21 @@ Record Cloudflare-side changes in the repository documentation. Introduce OpenTo
 
 ### Jellyfin and video traffic
 
-Cloudflare's terms restrict serving video and large files through its ordinary proxy/CDN products outside Stream/R2/Enterprise. Private Zero Trust access is a different path from publishing a public hostname, but the treatment of high-volume video remains a grey area. Direct LAN playback is preferred. Before relying on remote Jellyfin streaming, measure throughput and decide whether the private Zero Trust path is acceptable or whether a separate compliant path is required. This is not a bootstrap blocker.
+Cloudflare documents that its restriction on delivering video with Cloudflare does not apply to private network routes, which may be used for high-traffic workloads such as media servers. Direct LAN playback is still preferred to avoid remote bandwidth use and dependency; before relying on remote Jellyfin streaming, measure throughput on the private path and revisit if performance or terms change. This is not a bootstrap blocker.
 
 ### SSH
 
-SSH is key-only, with no password or root login. It is reachable on the private network or through the private Zero Trust path as decided during host setup; no public SSH port is opened by default.
+SSH administration is mediated by Cloudflare Access for Infrastructure using short-lived certificates, not long-lived user SSH keys. SSH is not exposed as a generic private-network route through the web tunnel. Password authentication and direct root login are disabled. The SSH daemon trusts only the Cloudflare SSH CA, with a documented offline break-glass path that does not expose SSH publicly. Cloudflare's implementation still requires a Cloudflare Tunnel connector on the server; the M3 design keeps web route scope and infrastructure targets/policies separate.
+
+During installation and before M3, temporary key-based provisioning access is allowed on the private LAN only. The configured install image may include the corresponding public key so a headless first boot is reachable, but never the private key. Access for Infrastructure becomes the administration path in M3 after host secrets and tunnel credentials are provisioned outside Git, and the temporary provisioning access is then removed or disabled. Bringing Access for Infrastructure up on the very first boot would need an explicit flash-time or first-boot secret-provisioning path; it is not assumed.
+
+No public SSH port is opened by default.
 
 ## Secrets
 
 - sops-nix with age encrypts secret values in the repository.
 - Host age private keys and decrypted secret files never enter Git.
+- Generated install images exclude host age private keys, Cloudflare tunnel credentials and other secrets; those are provisioned after boot outside Git.
 - API keys, service credentials and Cloudflare tunnel credentials are injected from files or systemd credentials; they are not placed in the Nix store as plaintext values.
 - Losing a host key must be recoverable through an explicit recovery recipient; this is part of the secrets setup task, not assumed.
 

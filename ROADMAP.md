@@ -7,9 +7,10 @@ This file is the resumable source of truth for delivery status. Architecture and
 ## Resume here
 
 - Current milestone: M0 — Repository bootstrap and architecture (done)
+- Current task: awaiting M1 hardware/network facts; configured install-image build script and ADR 0006 added; remote-access documentation updated for a web-only tunnel scope and Access for Infrastructure for SSH
 - Next milestone: M1 — Hardware inventory and NixOS installation
-- Blockers: M1 waits for the Raspberry Pi hardware, storage and network facts
-- Next action: provide the M1 inventory facts, then verify the NixOS support path for the exact model
+- Blockers: M1 waits for the Raspberry Pi hostname, hardware, storage and network facts
+- Next action: provide the M1 inventory facts (including the hostname), then verify the NixOS support path for the exact model and build-test the configured image
 - Last validation: `./scripts/validate.sh` passed on 2026-12-25 (aarch64-linux built); x86_64-linux checks evaluated with `--all-systems --no-build` but were not built here
 
 ## Milestones
@@ -22,7 +23,7 @@ Outcome: a pinned flake, safe base module, validation tooling and up-to-date arc
 
 - [x] Pin nixpkgs to nixos-26.11 and tooling inputs in `flake.lock`
 - [x] Add the hardware-independent base module and evaluation-only fixture
-- [x] Add README, AGENTS, architecture and ADRs 0001–0005
+- [x] Add README, AGENTS, architecture and ADRs 0001–0006
 - [x] Add `.gitignore`, formatter, checks and `scripts/validate.sh`
 - [x] Run validation and record the result
 
@@ -32,13 +33,16 @@ Done when: `./scripts/validate.sh` passes and the roadmap records the result and
 
 Status: Blocked — waiting for hardware facts
 
-Outcome: the Raspberry Pi runs NixOS with a reproducible, verified installation path and key-only access on the private network.
+Outcome: the Raspberry Pi runs NixOS with a reproducible, verified installation path and temporary key-based provisioning access on the private network.
 
-- [ ] Record exact model, RAM, boot medium, storage devices and network interface
+- [ ] Record hostname, exact model, RAM, boot medium, storage devices and network interface
 - [ ] Record admin user, SSH public key, timezone and locale
+- [x] Choose host-specific images built from the flake for fresh installs (ADR 0006)
+- [x] Add `scripts/build-install-image.sh` to fetch pinned NixOS inputs as needed and build the configured host image without embedding secrets
 - [ ] Verify the NixOS 26.11 support path for the exact Pi model before generating an image
+- [ ] Build and boot-test the configured image on the exact Pi model and storage medium, including headless first-boot LAN provisioning
 - [ ] Install NixOS and verify boot and generation rollback
-- [ ] Verify key-only SSH on the LAN/private path
+- [ ] Verify temporary key-based SSH provisioning access on the LAN/private path
 - [ ] Record installation and recovery notes
 
 Done when: the host boots the declared system, rollback has been tested, and installation facts are captured in `hosts/` and docs. No image is generated before these facts exist.
@@ -51,7 +55,7 @@ Depends on: M1
 
 Outcome: host-specific composition with reliable storage, private networking and a minimal security baseline.
 
-- [ ] Compose the host configuration using the base module
+- [ ] Compose the host configuration using the base module, setting `networking.hostName` from the recorded inventory
 - [ ] Configure declarative storage mounts and host-appropriate tuning only after measurement
 - [ ] Configure firewall defaults, SSH hardening and admin users
 - [ ] Enable only services with an immediate purpose
@@ -68,14 +72,17 @@ Depends on: M2
 Outcome: sops-nix/age is operational and the homelab is reachable privately through the existing Cloudflare Zero Trust organisation.
 
 - [ ] Provision host age recipient and recovery recipient; document host key backup
+- [ ] Provision the host age private key and Cloudflare tunnel credentials on the host outside Git and outside install images
 - [ ] Add sops-nix and encrypt the first secrets
 - [ ] Audit existing Cloudflare tunnels, routes, WARP profiles and CIDR overlap
-- [ ] Choose a dedicated homelab tunnel or a verified existing tunnel and document the Cloudflare-side changes
-- [ ] Configure `cloudflared` and private route(s), with encrypted credentials
+- [ ] Choose a dedicated homelab tunnel or a verified existing tunnel and document the Cloudflare-side changes; decide whether infrastructure targets need a separate connector
+- [ ] Configure `cloudflared` and narrowly scoped private route(s) for web panels and pages only, with encrypted credentials
+- [ ] Configure Cloudflare Access for Infrastructure for SSH (SSH CA trust, device client, Access policies, audit logging) with separate targets/policies, and remove temporary provisioning keys
+- [ ] Document and test a non-public break-glass administration path
 - [ ] Validate access from one enrolled device without opening public ports
 - [ ] Decide how Jellyfin remote video is handled after measuring the private path
 
-Done when: secrets decrypt only on the host and a test device reaches the homelab over WARP without public hostnames or inbound ports.
+Done when: secrets decrypt only on the host, a test device reaches the web panels and pages over WARP without broad LAN exposure, public hostnames or inbound ports, and SSH administration plus break-glass recovery have been tested.
 
 ### M4 — Declarative media stack
 
