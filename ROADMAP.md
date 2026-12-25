@@ -7,10 +7,10 @@ This file is the resumable source of truth for delivery status. Architecture and
 ## Resume here
 
 - Current milestone: M3 — Secrets and private remote access (in progress)
-- Current task: validate the first SOPS secret and web connector on the Pi.
-- Blockers: Pi activation needs operator approval and access from the Mac. Client overlap and private hostname routing still need testing before adding routes.
-- Next action: test the configuration over LAN SSH from the Mac and confirm the connector reaches Healthy. See [ADR 0004](docs/decisions/0004-private-remote-access.md).
-- Last validation: ARM64 flake checks, a full ARM64 host build and SD image evaluation passed. Pi decryption, connector health and fresh-install restoration remain pending.
+- Current task: test the SSH connector, dedicated target and scoped CA trust on the Pi.
+- Blockers: live Pi activation and the Cloudflare infrastructure route and policy are pending. Break-glass access still needs a test.
+- Next action: temporarily activate the configuration from the Mac, verify the SSH connector and the loopback SSH target, then configure the exact Access for Infrastructure target and application.
+- Last validation: ARM64 flake checks, host build and SD image evaluation cover both connectors and the SSH target. The enrolled Mac retrieved the HTTP test page through `Homelab Pi Web`. Port 22 timed out at the test address and the test route was removed. The SSH connector and fresh-install restoration still need live verification.
 
 ## Milestones
 
@@ -81,9 +81,12 @@ Outcome: sops-nix/age is operational and the homelab is reachable privately thro
 - [x] Provision the Pi age key outside Git and install images
 - [x] Encrypt the web tunnel token and configure runtime delivery through sops-nix
 - [x] Pin sops-nix and configure the Pi to use its dedicated age identity
-- [ ] Verify first secret decryption and connector activation on the Pi
+- [x] Verify first secret decryption and local connector activation on the Pi
+- [x] Verify connector connectivity in Cloudflare during temporary activation
+- [x] Activate the tested generation persistently
 - [x] Inventory existing tunnels, routes and the WARP profile. Four non-overlapping server routes in the default virtual network use external VPS connectors.
-- [ ] Verify routing and CIDR overlap for the chosen destinations from the test client
+- [x] Verify routing and CIDR overlap for the temporary web destination from the enrolled Mac
+- [x] Retrieve a private HTTP page over WARP, verify SSH is unreachable on that route, and remove the temporary route
 - [x] Select dedicated Pi tunnels for web and Access for Infrastructure and record the design
 - [ ] Configure `cloudflared` and narrowly scoped private route(s) for web panels and pages only, with encrypted credentials
 - [ ] Configure Cloudflare Access for Infrastructure for SSH (SSH CA trust, device client, Access policies, audit logging) with separate targets/policies, and remove temporary provisioning keys

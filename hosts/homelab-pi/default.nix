@@ -14,6 +14,29 @@
   pkgs,
   ...
 }:
+let
+  infrastructureAddress = "10.200.0.5";
+  infrastructureEnabled = config.sops.secrets ? cloudflared-ssh-token;
+  infrastructureCA = pkgs.writeText "cloudflare-infrastructure-ca.pub" ''
+    ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBFtBfbPegfkA+ze2MhEU0fGyQCd/qVy3me/WccAF6DuRewwajEdZgYjb0U+ICC02TU6aKQ2hLUqiKG5Gfq30o5Q= open-ssh-ca@cloudflareaccess.org
+  '';
+
+  cloudflaredService =
+    secret: description:
+    lib.mkIf (builtins.hasAttr secret config.sops.secrets) {
+      inherit description;
+      wantedBy = [ "multi-user.target" ];
+      wants = [ "network-online.target" ];
+      after = [ "network-online.target" ];
+      serviceConfig = {
+        DynamicUser = true;
+        LoadCredential = "tunnel-token:${config.sops.secrets.${secret}.path}";
+        ExecStart = "${lib.getExe pkgs.cloudflared} tunnel --no-autoupdate run --token-file %d/tunnel-token";
+        Restart = "on-failure";
+        RestartSec = "5s";
+      };
+    };
+in
 {
   system.stateVersion = "26.11";
 
@@ -29,6 +52,15 @@
 
   networking.hostName = "homelab-pi";
   networking.useDHCP = true;
+  networking.interfaces.lo = lib.mkIf infrastructureEnabled {
+    useDHCP = false;
+    ipv4.addresses = [
+      {
+        address = infrastructureAddress;
+        prefixLength = 32;
+      }
+    ];
+  };
 
   # Default-deny inbound firewall. The only recorded storage is the ext4 root
   # on the SD card and the inventory records no swap; no extra mounts, swap or
@@ -39,12 +71,25 @@
   # tested break-glass path (ADR 0004).
   networking.firewall.enable = true;
   networking.firewall.interfaces.end0.allowedTCPPorts = [ 22 ];
+  # Insert ahead of the generic loopback accept. Replies to the local SSH
+  # connection have the same destination address and an ephemeral port.
+  networking.firewall.extraCommands = lib.mkIf infrastructureEnabled ''
+    iptables -I nixos-fw 1 -d ${infrastructureAddress} -j DROP
+    iptables -I nixos-fw 1 -i lo -d ${infrastructureAddress} -p tcp --sport 22 -m conntrack --ctstate ESTABLISHED -j ACCEPT
+    iptables -I nixos-fw 1 -i lo -d ${infrastructureAddress} -p tcp --dport 22 -j ACCEPT
+  '';
 
   # Temporary SSH provisioning on the private LAN until M3 configures Access
   # for Infrastructure and a tested break-glass path.
   services.openssh = {
     enable = true;
     openFirewall = false;
+    extraConfig = lib.mkIf infrastructureEnabled ''
+      Match LocalAddress ${infrastructureAddress}
+        TrustedUserCAKeys ${infrastructureCA}
+        AuthorizedKeysFile none
+        DisableForwarding yes
+    '';
     settings = {
       AllowUsers = [ "benjamin" ];
       AuthenticationMethods = "publickey";
@@ -89,19 +134,14 @@
     restartUnits = [ "cloudflared-web.service" ];
   };
 
-  systemd.services.cloudflared-web = lib.mkIf (config.sops.secrets ? cloudflared-web-token) {
-    description = "Cloudflare Tunnel for homelab web services";
-    wantedBy = [ "multi-user.target" ];
-    wants = [ "network-online.target" ];
-    after = [ "network-online.target" ];
-    serviceConfig = {
-      DynamicUser = true;
-      LoadCredential = "tunnel-token:${config.sops.secrets.cloudflared-web-token.path}";
-      ExecStart = "${lib.getExe pkgs.cloudflared} tunnel --no-autoupdate run --token-file %d/tunnel-token";
-      Restart = "on-failure";
-      RestartSec = "5s";
-    };
+  sops.secrets.cloudflared-ssh-token = {
+    sopsFile = ../../secrets/cloudflared-ssh.json;
+    format = "binary";
+    restartUnits = [ "cloudflared-ssh.service" ];
   };
+
+  systemd.services.cloudflared-web = cloudflaredService "cloudflared-web-token" "Cloudflare Tunnel for homelab web services";
+  systemd.services.cloudflared-ssh = cloudflaredService "cloudflared-ssh-token" "Cloudflare Tunnel for homelab SSH administration";
 
   # First boot uses LAN provisioning. Secrets are restored before activating
   # the normal host configuration.
