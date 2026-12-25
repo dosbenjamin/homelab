@@ -7,11 +7,11 @@ This file is the resumable source of truth for delivery status. Architecture and
 ## Resume here
 
 - Current milestone: M0 — Repository bootstrap and architecture (done)
-- Current task: awaiting M1 hardware/network facts; configured install-image build script and ADR 0006 added; remote-access documentation updated for a web-only tunnel scope and Access for Infrastructure for SSH
+- Current task: M1 — initial `hosts/homelab-pi` configuration created (Raspberry Pi 4, SD-card boot, Ethernet DHCP, admin `benjamin`, temporary provisioning key, `Europe/Brussels`, English); pinned `sd-card` image path and configuration evaluate, but no image has been built
 - Next milestone: M1 — Hardware inventory and NixOS installation
-- Blockers: M1 waits for the Raspberry Pi hostname, hardware, storage and network facts
-- Next action: provide the M1 inventory facts (including the hostname), then verify the NixOS support path for the exact model and build-test the configured image
-- Last validation: `./scripts/validate.sh` passed on 2026-12-25 (aarch64-linux built); x86_64-linux checks evaluated with `--all-systems --no-build` but were not built here
+- Blockers: no Linux builder configured for building the `aarch64-linux` image from macOS; RAM remains unknown until first boot
+- Next action: configure the Mac Linux builder (local VM or remote SSH builder), build the `homelab-pi` SD-card image, flash it and verify headless LAN SSH access
+- Last validation: `./scripts/validate.sh` passed on 2026-12-25 (aarch64-linux built, including `nixosConfigurations.homelab-pi` evaluation); the `sd-card` image attribute evaluated but was not built; x86_64-linux checks were not built here
 
 ## Milestones
 
@@ -31,15 +31,17 @@ Done when: `./scripts/validate.sh` passes and the roadmap records the result and
 
 ### M1 — Hardware inventory and NixOS installation
 
-Status: Blocked — waiting for hardware facts
+Status: Blocked — host configuration ready; image build and boot verification pending
 
 Outcome: the Raspberry Pi runs NixOS with a reproducible, verified installation path and temporary key-based provisioning access on the private network.
 
-- [ ] Record hostname, exact model, RAM, boot medium, storage devices and network interface
-- [ ] Record admin user, SSH public key, timezone and locale
+- [ ] Complete host inventory (hostname `homelab-pi`, Raspberry Pi 4, SD-card boot and Ethernet recorded; RAM and exact board revision pending)
+- [x] Record admin user, temporary provisioning SSH public key, timezone and locale
+- [x] Add `hosts/homelab-pi` using the base module, SD-card boot, Ethernet DHCP, SSH hardening and temporary provisioning access
 - [x] Choose host-specific images built from the flake for fresh installs (ADR 0006)
 - [x] Add `scripts/build-install-image.sh` to fetch pinned NixOS inputs as needed and build the configured host image without embedding secrets
-- [ ] Verify the NixOS 26.11 support path for the exact Pi model before generating an image
+- [x] Verify the pinned NixOS 26.11 `sd-card` image includes Raspberry Pi 4 support (U-Boot, Pi 4 DTBs, generic kernel and extlinux); boot test still required
+- [ ] Configure a Linux builder for building the `aarch64-linux` image from macOS
 - [ ] Build and boot-test the configured image on the exact Pi model and storage medium, including headless first-boot LAN provisioning
 - [ ] Install NixOS and verify boot and generation rollback
 - [ ] Verify temporary key-based SSH provisioning access on the LAN/private path

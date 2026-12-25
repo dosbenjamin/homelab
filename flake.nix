@@ -47,6 +47,14 @@
         };
     in
     {
+      nixosConfigurations.homelab-pi = nixpkgs.lib.nixosSystem {
+        system = "aarch64-linux";
+        modules = [
+          self.nixosModules.base
+          ./hosts/homelab-pi
+        ];
+      };
+
       nixosModules.base = ./modules/base/default.nix;
 
       formatter = forAllSystems (

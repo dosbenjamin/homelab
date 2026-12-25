@@ -6,7 +6,7 @@ The first use case is an automated media center (Jellyfin, the Arr applications,
 
 ## Status
 
-The repository is at the bootstrap stage. There is no deployable host configuration, installation image or media stack yet; the Raspberry Pi hardware inventory is pending. See [ROADMAP.md](ROADMAP.md) for current status and the next action.
+The repository contains the initial `homelab-pi` host configuration (Raspberry Pi 4, SD-card boot, Ethernet DHCP), but no installation image has been built or flashed and no media stack is deployed. RAM and remaining hardware inventory are pending. See [ROADMAP.md](ROADMAP.md) for current status and the next action.
 
 ## Direction
 
@@ -29,12 +29,13 @@ Only directories with current content are present.
 ```text
 .
 ├── docs/       Architecture and architecture decision records
+├── hosts/      Host-specific NixOS configurations
 ├── modules/    Reusable NixOS modules
 ├── scripts/    Development and operational utilities
 └── tests/      Validation fixtures
 ```
 
-Host configurations, custom packages and encrypted secrets will be added under `hosts/`, `packages/` and `secrets/` when there is real content for them.
+Custom packages and encrypted secrets will be added under `packages/` and `secrets/` when there is real content for them.
 
 ## Validation
 
@@ -52,7 +53,7 @@ If the flake files are not yet tracked by Git, pass the working tree explicitly 
 
 ## Fresh-install image
 
-Once a host exists in `nixosConfigurations`, build a configured SD-card image from the flake:
+Build a configured SD-card image for a host in `nixosConfigurations` from the flake (initial host: `homelab-pi`):
 
 ```sh
 ./scripts/build-install-image.sh <host> [output-dir]
@@ -61,6 +62,8 @@ Once a host exists in `nixosConfigurations`, build a configured SD-card image fr
 The script evaluates the pinned NixOS inputs (fetching them automatically if missing), builds the `sd-card` image variant and copies the artifact to the output directory (current directory by default), printing its SHA-256 checksum. Override the variant with `NIXOS_IMAGE_VARIANT`.
 
 Install images contain public declarative configuration only. Never bake host private keys, Cloudflare tunnel credentials, API tokens or decrypted secrets into an image. See [ADR 0006](docs/decisions/0006-install-images-from-flake.md).
+
+Building an `aarch64-linux` image on macOS requires a configured Linux builder (local VM or remote SSH builder).
 
 ## Documentation
 

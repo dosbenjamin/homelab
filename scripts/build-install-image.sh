@@ -38,6 +38,10 @@ fi
 repo_root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$repo_root"
 
+if [[ $(uname -s) == Darwin ]]; then
+  echo "Warning: building an aarch64-linux NixOS image from macOS requires a configured Linux builder (local VM or remote builder)." >&2
+fi
+
 variant=${NIXOS_IMAGE_VARIANT:-sd-card}
 nix_cmd=(nix --extra-experimental-features "nix-command flakes")
 

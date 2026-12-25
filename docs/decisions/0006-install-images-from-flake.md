@@ -56,6 +56,9 @@ normal deployments.
 - Image builds are resource-intensive and should run on a capable
   matching-architecture machine. No image is produced before the host
   configuration and hardware facts exist.
+- Building an `aarch64-linux` image from an Apple Silicon macOS host requires a
+  configured Linux builder (a local VM or a remote SSH builder); macOS cannot
+  build Linux derivations natively.
 - Secret provisioning remains a separate bootstrap step. A fresh-install image
   is not by itself a full disaster-recovery artifact until the secret and
   break-glass procedures are tested.

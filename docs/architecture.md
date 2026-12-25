@@ -2,7 +2,7 @@
 
 ## Status and scope
 
-This document describes the target architecture and the constraints that apply now. The repository is at bootstrap stage: there is no host configuration, installation image or deployed service. Hardware-specific decisions remain open until the Raspberry Pi inventory is known.
+This document describes the target architecture and the constraints that apply now. The repository contains the initial `hosts/homelab-pi` configuration for a Raspberry Pi 4 booting from SD with Ethernet DHCP, but no installation image has been built or flashed and no service is deployed. RAM and remaining hardware-specific decisions stay open until the inventory is complete.
 
 The homelab is personal infrastructure. The automated media center is its first use case; additional services, x86-64 hosts and virtual machines may follow. The architecture should stay small and grow only when a real requirement appears.
 
@@ -29,7 +29,7 @@ scripts/    Validation and operational tooling
 tests/      Evaluation checks and, later, integration tests
 ```
 
-Only `docs/`, `modules/`, `scripts/` and `tests/` currently have content. Empty future directories are not created.
+Only `docs/`, `hosts/`, `modules/`, `scripts/` and `tests/` currently have content. Empty future directories are not created.
 
 Rules for reusable modules:
 
@@ -40,7 +40,7 @@ Rules for reusable modules:
 
 ### Current base module
 
-`modules/base` only configures Nix daemon hygiene: Flakes, store optimisation and bounded garbage collection. `tests/base-eval.nix` is an evaluation-only fixture, not a deployable host. Boot, storage, networking, SSH, users and secrets are deliberately not configured until the real host details are available.
+`modules/base` only configures Nix daemon hygiene: Flakes, store optimisation and bounded garbage collection. `tests/base-eval.nix` is an evaluation-only fixture, not a deployable host. Boot, storage, networking, SSH, users and temporary provisioning access for `homelab-pi` live in `hosts/homelab-pi`; they move into reusable modules only when a second host has the same need. Secrets are added in M3.
 
 ## NixOS and dependency management
 
@@ -48,7 +48,7 @@ Rules for reusable modules:
 - `treefmt-nix` is pinned as a tooling input and follows the same nixpkgs pin.
 - `flake.lock` is committed. Updating inputs is a deliberate change validated before deployment.
 - Build closures on a more capable matching-architecture machine where possible; the Pi should not be a primary build machine.
-- Fresh installs use a host-specific image built from the flake with `scripts/build-install-image.sh`; Nix fetches pinned NixOS inputs automatically if they are not cached, and images contain only public declarative configuration. Never embed secrets or host private keys. See [ADR 0006](decisions/0006-install-images-from-flake.md).
+- Fresh installs use a host-specific image built from the flake with `scripts/build-install-image.sh`; Nix fetches pinned NixOS inputs automatically if they are not cached, and images contain only public declarative configuration. Never embed secrets or host private keys. Building an `aarch64-linux` image from macOS requires a configured Linux builder. See [ADR 0006](decisions/0006-install-images-from-flake.md).
 - NixOS generations provide system rollback, but they are not a backup of application state or media.
 
 ## Networking and private remote access
