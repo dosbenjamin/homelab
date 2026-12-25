@@ -262,3 +262,55 @@ ssh homelab-pi 'sudo -n test -s /run/secrets/cloudflared-web-token && systemctl 
 Confirm that the tunnel shows a healthy connector in the Cloudflare dashboard.
 Verify the connector before adding any private web route. See
 [ADR 0004](decisions/0004-private-remote-access.md).
+
+## Verify SSH through Access for Infrastructure
+
+Connect from an enrolled client using the IP target and a separate SSH
+host-key alias for the Cloudflare proxy:
+
+```sh
+ssh -o HostKeyAlias=homelab-pi-cloudflare benjamin@10.201.0.1
+```
+
+Cloudflare terminates the client SSH session and presents its own host key.
+Confirm the expected target, route and tunnel in the Cloudflare dashboard
+before trusting the proxy key on first connection. Keep the LAN host key
+under its existing entry. Verify the decision in **Access authentication
+logs** using the **Infrastructure** application type. The Pi SSH journal
+should record certificate authentication.
+
+## Deploy after the Access cutover
+
+Keep a dedicated SSH alias on the Mac that pins the Cloudflare proxy identity
+separately from the Pi's LAN key:
+
+```sshconfig
+Host homelab-pi-access
+  HostName 10.201.0.1
+  User benjamin
+  HostKeyAlias homelab-pi-cloudflare
+  StrictHostKeyChecking yes
+```
+
+With WARP connected, test a new generation through Access:
+
+```sh
+nixos-rebuild test --flake "$PWD#homelab-pi" --target-host homelab-pi-access --elevate=sudo --no-reexec
+ssh homelab-pi-access 'sudo -n id -u'
+```
+
+Verify the active listener on the Pi and check that a new connection to port
+22 at its LAN address fails. Confirm the Infrastructure Access event in
+Cloudflare before making the generation persistent through the same Access
+alias. The `test` activation keeps the previous boot generation selected.
+
+## Physical SSH recovery
+
+The normal system's SSH listener requires Cloudflare Access. For physical
+recovery, select a previously verified bootable generation from the local boot
+menu if it offers a usable access path. Otherwise, use a separate SD card with
+the configured provisioning image, boot it on the Pi and restore the age key
+over LAN before activating the normal host configuration. Retain the original
+card for data recovery. The SD-card image has temporary LAN provisioning
+access. Local boot rollback and fresh-install restoration still need a live
+recovery drill.

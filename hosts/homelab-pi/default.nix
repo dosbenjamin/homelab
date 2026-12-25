@@ -66,11 +66,7 @@ in
   # on the SD card and the inventory records no swap; no extra mounts, swap or
   # tuning are declared before a workload is measured.
   #
-  # Temporary provisioning SSH is exposed only on the private LAN interface
-  # end0 until M3 replaces key access with Access for Infrastructure and a
-  # tested break-glass path (ADR 0004).
   networking.firewall.enable = true;
-  networking.firewall.interfaces.end0.allowedTCPPorts = [ 22 ];
   # Insert ahead of the generic loopback accept. Replies to the local SSH
   # connection have the same destination address and an ephemeral port.
   networking.firewall.extraCommands = lib.mkIf infrastructureEnabled ''
@@ -79,11 +75,15 @@ in
     iptables -I nixos-fw 1 -i lo -d ${infrastructureAddress} -p tcp --dport 22 -j ACCEPT
   '';
 
-  # Temporary SSH provisioning on the private LAN until M3 configures Access
-  # for Infrastructure and a tested break-glass path.
   services.openssh = {
     enable = true;
     openFirewall = false;
+    listenAddresses = lib.mkIf infrastructureEnabled [
+      {
+        addr = infrastructureAddress;
+        port = 22;
+      }
+    ];
     extraConfig = lib.mkIf infrastructureEnabled ''
       Match LocalAddress ${infrastructureAddress}
         TrustedUserCAKeys ${infrastructureCA}
@@ -104,22 +104,16 @@ in
   };
 
   users.mutableUsers = false;
+  # The NixOS lockout check does not recognize SSH CA authentication.
+  users.allowNoPasswordLogin = infrastructureEnabled;
   users.users.benjamin = {
     isNormalUser = true;
     description = "Benjamin";
-    # Password login stays disabled; administration uses SSH keys until M3
-    # introduces short-lived certificates. Break-glass is decided in M3.
     hashedPassword = "!";
     extraGroups = [ "wheel" ];
-    openssh.authorizedKeys.keys = [
-      # Temporary provisioning public key for M1–M3. The private key stays
-      # outside Git. Remove this key once Access for Infrastructure is verified.
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAvDy6Ut05k9NBkYnIJKPyB7iv1dH5tkw48vPeVNzBCG homelab-pi-provisioning"
-    ];
   };
 
-  # Temporary passwordless sudo for the headless provisioning key. Revisit
-  # together with the Access for Infrastructure and break-glass design in M3.
+  # Administration uses the Access identity and the wheel group.
   security.sudo.wheelNeedsPassword = false;
 
   sops.age = {
@@ -156,9 +150,20 @@ in
     })
   ];
 
-  # First boot uses LAN provisioning. Secrets are restored before activating
-  # the normal host configuration.
-  image.modules.sd-card.sops.secrets = lib.mkForce { };
+  systemd.services.sshd = lib.mkIf infrastructureEnabled {
+    requires = [ "network-addresses-lo.service" ];
+    after = [ "network-addresses-lo.service" ];
+  };
+
+  # First boot uses LAN provisioning. Restore secrets before activating the
+  # normal host configuration, which listens only on the infrastructure IP.
+  image.modules.sd-card = {
+    sops.secrets = lib.mkForce { };
+    networking.firewall.interfaces.end0.allowedTCPPorts = [ 22 ];
+    users.users.benjamin.openssh.authorizedKeys.keys = [
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAvDy6Ut05k9NBkYnIJKPyB7iv1dH5tkw48vPeVNzBCG homelab-pi-provisioning"
+    ];
+  };
 
   time.timeZone = "Europe/Brussels";
   i18n.defaultLocale = "en_US.UTF-8";

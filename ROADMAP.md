@@ -7,10 +7,10 @@ This file is the resumable source of truth for delivery status. Architecture and
 ## Resume here
 
 - Current milestone: M3 — Secrets and private remote access (in progress)
-- Current task: publish and test the updated homelab SSH target, separate from the professional VPS addresses.
-- Blockers: the address and ordering changes await publication and Pi activation. Confirm the exact address is still unassigned in Cloudflare before creating its route.
-- Next action: activate the updated Pi configuration and verify `10.201.0.1/32` on loopback before configuring the exact Cloudflare target and SSH application. The Mac routes the address through WARP and the Pi has no specific route for it. See [ADR 0004](docs/decisions/0004-private-remote-access.md).
-- Last validation: ARM64 flake checks and the host build passed. The SSH connector became active on the Pi. After starting its address unit, `10.200.0.5/32` appeared on loopback and OpenSSH returned the host key. Private HTTP over WARP passed and SSH timed out on the temporary web route before removal.
+- Current task: test Access-only SSH and verify that the Pi's LAN no longer accepts new SSH sessions.
+- Blockers: cutover and the Access audit event need confirmation. Physical recovery still needs a drill.
+- Next action: test the strict configuration from the Mac over WARP, verify sudo and the absent LAN listener, then activate it persistently. The SD-card image retains LAN provisioning for physical recovery.
+- Last validation: ARM64 flake checks and the host build passed. The enrolled Mac opened an SSH session through Access at `10.201.0.1` using a dedicated SSH host-key alias, and `sudo -n id -u` returned `0`. Private HTTP over WARP passed on a temporary route that has been removed.
 
 ## Milestones
 

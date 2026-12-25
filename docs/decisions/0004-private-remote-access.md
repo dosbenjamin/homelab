@@ -22,8 +22,8 @@ Use private-by-default remote access through the existing Cloudflare Zero Trust 
 - Audit existing routes and tunnels before adding anything; avoid CIDR overlap and document Cloudflare-side changes.
 - WARP enrollment, identity and device revocation are part of the security boundary. Keep application authentication enabled and use Gateway or Access policies where they add value.
 - Use Access for Infrastructure for privileged SSH and supported infrastructure targets. Administrators connect through the Cloudflare One Client; Access policies use the existing identity provider, with MFA and device posture where available. The target trusts the Cloudflare SSH CA and issues short-lived certificates, with audit logging.
-- Temporary key-based SSH for initial provisioning is restricted to the private LAN and disabled or removed once Access for Infrastructure is verified.
-- Define and test a break-glass administration path before relying solely on Access for Infrastructure. It must remain non-public; the exact mechanism is selected during M3.
+- The installed system accepts SSH only via Access for Infrastructure. The SD-card provisioning image retains the temporary LAN key to bootstrap an empty card and restore the host identity.
+- Physical recovery uses a local boot rollback or a fresh provisioning image and restoration of the host identity. A dedicated LAN recovery key is unnecessary for this design. The physical recovery procedure still needs a live test.
 - No inbound ports or public hostnames are opened by default.
 - Resolve the address model during host setup: a CIDR route requires a private listening address or local reverse proxy; hostname routing may allow loopback-only services if the required Cloudflare features are available.
 - For Jellyfin, direct LAN playback remains preferred. Cloudflare documents private network routes as suitable for high-traffic media servers; measure remote throughput through the private path rather than assuming a restriction.
@@ -48,8 +48,7 @@ professional infrastructure. For homelab SSH, use the exact target
 `10.201.0.1/32` on `Homelab Pi` after checking for overlap. The Pi binds the address to loopback and accepts only loopback
 SSH traffic to it. OpenSSH trusts the organisation's Access for Infrastructure
 CA on this address and disables static key authentication and forwarding there.
-The existing LAN provisioning path stays available until the infrastructure
-target and a separate break-glass path pass testing. Configure the Access
+The normal generation listens only on this address. Configure the Access
 application for SSH on port 22, with the intended administrator identity and
 Unix user `benjamin`.
 
@@ -57,7 +56,7 @@ Unix user `benjamin`.
 
 - No public attack surface is created for private services, and access is tied to enrolled devices.
 - The homelab depends on an external control plane and connector; the connector and credentials must be monitored and backed up/recoverable.
-- SSH administration now depends on Cloudflare Access and the configured identity provider; the break-glass path and recovery documentation are mandatory, not optional.
+- SSH administration depends on Cloudflare Access and the configured identity provider. Recovery from an unavailable Access path requires physical access.
 - Services reached through CIDR routes may need non-loopback bindings or a local reverse proxy, which changes Nixflix and firewall configuration; exact hostname routing reduces that exposure.
 - Separate web and infrastructure connectors require two services and credentials to monitor.
 - The tunnel is an outbound connection, so split-tunnel and DNS configuration on client devices must be maintained.
