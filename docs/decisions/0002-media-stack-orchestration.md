@@ -37,6 +37,36 @@ If the spike fails, use native modules plus a small idempotent reconciliation la
 - Bazarr remains a native service and needs an explicit connection-management approach.
 - Per-request language profiles remain a design item for milestone M5 and must not be assumed solved by the orchestration choice.
 
+## Compatibility spike (2026-12-26)
+
+The isolated configuration evaluated and built an `aarch64-linux` NixOS system
+using the repository's nixpkgs pin
+`a70507a5bf7d2cf17e49402ec3da4471a4d2867d` and
+[Nixflix v7.1.0 at `0806252`](https://github.com/kiriwalawren/nixflix/tree/0806252ef6240012edcdbbe673993e6810b6e607).
+It enabled Jellyfin, Radarr, Sonarr, Prowlarr, Seerr, Recyclarr, qBittorrent and
+native Bazarr together. The fixture declared movie and series directories and
+used placeholder runtime credential paths. Both reverse proxies were disabled
+and the evaluated firewall had empty TCP and UDP allowlists. The host nixpkgs
+pin was used to construct the system. Nixflix kept its upstream input lock.
+The closure was built locally with `nix build --no-link`. Runtime checks are
+pending.
+
+The main application units declare dedicated service users. Bazarr defaults
+to its own group, so access to media and permission to write subtitles still
+need testing. The
+[Jellyfin API-key bootstrap](https://github.com/kiriwalawren/nixflix/blob/0806252ef6240012edcdbbe673993e6810b6e607/modules/jellyfin/apiKeyService.nix)
+includes a root oneshot that checks the SQLite database and restarts Jellyfin
+when the key needs to be injected. Jellyfin's pre-start hook writes the key
+directly to SQLite. Review the privilege and database-schema dependency before
+adopting the module.
+
+The decision remains proposed. The next verification uses the
+[temporary Pi test configuration](../nixflix-pi-test.md) on a dedicated test
+branch. Verify first boot, reconciliation after restart, Jellyfin libraries,
+Seerr and Arr links, the download client, Recyclarr, Bazarr write access and
+state backup coverage before adopting Nixflix.
+
+
 ## References
 
 - <https://github.com/nix-media-server/nixarr>

@@ -6,11 +6,11 @@ This file is the resumable source of truth for delivery status. Architecture and
 
 ## Resume here
 
-- Current milestone: M3 — Secrets and private remote access (in progress)
-- Current task: prepare the local Nixflix compatibility spike from [ADR 0002](docs/decisions/0002-media-stack-orchestration.md).
-- Blockers: private routes for actual web services and Jellyfin throughput require an application to test.
-- Next action: run the local ARM64/NixOS 26.11 compatibility spike. The spike does not require Pi deployment.
-- Last validation: ARM64 flake checks, host build and SD image evaluation passed. The Mac reached the private HTTP test page and SSH timed out on the temporary web route before removal. With persistent Access-only SSH, a fresh session returned `0` for sudo, the active generation matched the boot profile, and Cloudflare logged an allowed Infrastructure event for `Homelab Pi` on 2026-12-26. LAN SSH was unreachable during the cutover test.
+- Current milestones: M3 — Secrets and private remote access, and M4 — Declarative media stack (local compatibility spike).
+- Current task: run the temporary Pi configuration from the enrolled Mac. See [Pi test procedure](docs/nixflix-pi-test.md).
+- Blockers: this workspace cannot reach the Pi over Access SSH. M3 web routes and Jellyfin throughput require a running application.
+- Next action: build the pinned test commit from the Mac, check Pi storage, activate temporarily and verify service wiring and rollback.
+- Last validation: the temporary Pi configuration built on ARM64, and repository validation passed for both Pi outputs. The previous M3 validation confirmed WARP access to a temporary HTTP page, Access-only SSH with sudo and a Cloudflare audit event.
 
 ## Milestones
 
@@ -98,13 +98,14 @@ Done when: secrets decrypt only on the host, a test device reaches the web panel
 
 ### M4 — Declarative media stack
 
-Status: Not started
+Status: In progress (local compatibility spike)
 
 Depends on: M2, M3
 
 Outcome: Jellyfin, Radarr, Sonarr, Prowlarr, Seerr, Bazarr, Recyclarr and an authorized download client are installed and interconnected from Git.
 
-- [ ] Time-box the Nixflix aarch64/NixOS 26.11 compatibility spike from ADR 0002
+- [x] Evaluate and build the Nixflix stack with native Bazarr on aarch64/NixOS 26.11 ([ADR 0002](docs/decisions/0002-media-stack-orchestration.md#compatibility-spike-2026-12-26))
+- [ ] Complete the time-boxed runtime checks on the Pi using the [test procedure](docs/nixflix-pi-test.md)
 - [ ] Accept or reject Nixflix and record the result; use native modules plus a thin reconciliation layer if needed
 - [ ] Define storage layout, service users/groups and permissions
 - [ ] Measure the workload and declare any needed storage mounts, swap or tuning
