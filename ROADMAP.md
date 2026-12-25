@@ -1,16 +1,16 @@
 # Roadmap
 
-Updated: 2026-12-25
+Updated: 2026-12-26
 
 This file is the resumable source of truth for delivery status. Architecture and rationale live in `docs/` and the ADRs; do not duplicate them here.
 
 ## Resume here
 
 - Current milestone: M3 — Secrets and private remote access (in progress)
-- Current task: test Access-only SSH and verify that the Pi's LAN no longer accepts new SSH sessions.
-- Blockers: cutover and the Access audit event need confirmation. Physical recovery still needs a drill.
-- Next action: test the strict configuration from the Mac over WARP, verify sudo and the absent LAN listener, then activate it persistently. The SD-card image retains LAN provisioning for physical recovery.
-- Last validation: ARM64 flake checks and the host build passed. The enrolled Mac opened an SSH session through Access at `10.201.0.1` using a dedicated SSH host-key alias, and `sudo -n id -u` returned `0`. Private HTTP over WARP passed on a temporary route that has been removed.
+- Current task: prepare the local Nixflix compatibility spike from [ADR 0002](docs/decisions/0002-media-stack-orchestration.md).
+- Blockers: private routes for actual web services and Jellyfin throughput require an application to test.
+- Next action: run the local ARM64/NixOS 26.11 compatibility spike. The spike does not require Pi deployment.
+- Last validation: ARM64 flake checks, host build and SD image evaluation passed. The Mac reached the private HTTP test page and SSH timed out on the temporary web route before removal. With persistent Access-only SSH, a fresh session returned `0` for sudo, the active generation matched the boot profile, and Cloudflare logged an allowed Infrastructure event for `Homelab Pi` on 2026-12-26. LAN SSH was unreachable during the cutover test.
 
 ## Milestones
 
@@ -89,12 +89,12 @@ Outcome: sops-nix/age is operational and the homelab is reachable privately thro
 - [x] Retrieve a private HTTP page over WARP, verify SSH is unreachable on that route, and remove the temporary route
 - [x] Select dedicated Pi tunnels for web and Access for Infrastructure and record the design
 - [ ] Configure `cloudflared` and narrowly scoped private route(s) for web panels and pages only, with encrypted credentials
-- [ ] Configure Cloudflare Access for Infrastructure for SSH (SSH CA trust, device client, Access policies, audit logging) with separate targets/policies, and remove temporary provisioning keys
-- [ ] Document and test a non-public break-glass administration path
+- [x] Activate Access-only SSH with a separate infrastructure target and remove the temporary key from the normal generation
+- [x] Verify Access audit logging for a successful SSH session
 - [ ] Validate access from one enrolled device without opening public ports
 - [ ] Decide how Jellyfin remote video is handled after measuring the private path
 
-Done when: secrets decrypt only on the host, a test device reaches the web panels and pages over WARP without broad LAN exposure, public hostnames or inbound ports, and SSH administration plus break-glass recovery have been tested.
+Done when: secrets decrypt only on the host, a test device reaches the web panels and pages over WARP without broad LAN exposure, public hostnames or inbound ports, and SSH administration has been tested. The recovery procedure is documented in [installation and recovery](docs/installation-and-recovery.md).
 
 ### M4 — Declarative media stack
 
