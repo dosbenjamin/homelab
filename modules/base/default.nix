@@ -9,6 +9,9 @@
       "flakes"
     ];
     auto-optimise-store = true;
+
+    # Administrators can deploy closures to the host with nix-copy-closure.
+    trusted-users = [ "@wheel" ];
   };
 
   nix.gc = {

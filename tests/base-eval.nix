@@ -30,5 +30,6 @@ in
 assert builtins.elem "nix-command" settings.experimental-features;
 assert builtins.elem "flakes" settings.experimental-features;
 assert settings.auto-optimise-store;
+assert builtins.elem "@wheel" settings.trusted-users;
 assert evaluated.config.nix.gc.automatic;
 evaluated

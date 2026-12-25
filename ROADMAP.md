@@ -7,10 +7,10 @@ This file is the resumable source of truth for delivery status. Architecture and
 ## Resume here
 
 - Current milestone: M1 — Hardware inventory and NixOS installation (in progress)
-- Current task: M1 — full host inventory recorded (Raspberry Pi 4 Model B Rev 1.1, 4 GiB RAM, 29.7 GiB SD card with 30 MiB firmware and ext4 root, `end0` Ethernet DHCP, NixOS 26.11/Linux 6.18.70); test a NixOS rebuild and generation rollback, then record installation/recovery notes
+- Current task: M1 — Mac deployment tooling is ready (Home Manager `nixos-rebuild` launcher and declarative `~/.ssh/config` alias `homelab-pi`); base module trusts `@wheel` for remote Nix imports. Bootstrap the Pi once locally, then test a remote rebuild and generation rollback
 - Next milestone: M2 — Host foundation
-- Blockers: rebuild/rollback verification and installation/recovery notes remain pending
-- Next action: test a NixOS rebuild from the Mac onto `homelab-pi`, verify generation rollback, and record the installation and recovery notes
+- Blockers: the Pi must activate `trusted-users` through a one-time local rebuild before Mac-to-Pi closure import works; rebuild/rollback verification and installation/recovery notes remain pending
+- Next action: commit the base-module change, archive the repo to the Pi, run `sudo nixos-rebuild switch --flake path:/tmp/homelab-bootstrap#homelab-pi` once, then run a remote `nixos-rebuild switch` from the Mac, test `--rollback`, and record the installation and recovery notes
 - Last validation: `./scripts/validate.sh` passed on 2026-12-25 (aarch64-linux built); configured image built on the Mac Linux builder, booted on the Pi, and temporary LAN SSH verified with the rotated provisioning key
 
 ## Milestones
