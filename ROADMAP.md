@@ -7,11 +7,11 @@ This file is the resumable source of truth for delivery status. Architecture and
 ## Resume here
 
 - Current milestone: M0 — Repository bootstrap and architecture (done)
-- Current task: M1 — `homelab-pi` SD-card image built on the Mac through the Linux builder; the final copy/checksum steps were made portable for macOS, so rerun the script to retrieve the image and proceed to flash/boot test
+- Current task: M1 — provisioning public key rotated before first flash after the original private key was lost; rebuild the `homelab-pi` image, then flash and boot-test
 - Next milestone: M1 — Hardware inventory and NixOS installation
 - Blockers: flash/boot verification and first-boot hardware inventory (RAM and exact board revision) are pending
-- Next action: rerun `./scripts/build-install-image.sh homelab-pi ~/Downloads` and verify its SHA-256 checksum; then flash the SD card (with approval) and verify headless LAN SSH access
-- Last validation: `./scripts/validate.sh` passed on 2026-12-25 (aarch64-linux built, including `nixosConfigurations.homelab-pi` evaluation); the `homelab-pi` SD-card image built successfully on the Mac Linux builder; image not yet flashed or boot-tested
+- Next action: rerun `./scripts/build-install-image.sh homelab-pi ~/Downloads`, verify the new SHA-256 checksum, then flash the SD card (with approval) and verify headless LAN SSH with the new provisioning key
+- Last validation: `./scripts/validate.sh` passed on 2026-12-25 (aarch64-linux built, including `nixosConfigurations.homelab-pi` evaluation with the rotated provisioning key); the image built before the key rotation must be rebuilt; not yet flashed or boot-tested
 
 ## Milestones
 

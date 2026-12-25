@@ -39,7 +39,7 @@ _: {
     openssh.authorizedKeys.keys = [
       # Temporary provisioning public key for M1–M3. The private key stays
       # outside Git. Remove this key once Access for Infrastructure is verified.
-      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPERVByPwdJYiQ8CuVE0Sw0OlH9uCKGD5OdVzOqG5zHX homelab-pi-provisioning"
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAvDy6Ut05k9NBkYnIJKPyB7iv1dH5tkw48vPeVNzBCG homelab-pi-provisioning"
     ];
   };
 
