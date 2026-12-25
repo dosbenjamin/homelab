@@ -12,7 +12,7 @@ Run from the checkout of the test commit with the configured ARM64 builder.
 ```sh
 nix build --no-link --print-out-paths \
   '.#nixosConfigurations.homelab-pi-nixflix-test.config.system.build.toplevel'
-ssh homelab-pi 'sudo -n true && df -h /nix/store /var/lib && free -h && readlink -f /run/current-system && readlink -f /nix/var/nix/profiles/system'
+ssh benjamin@10.201.0.1 'sudo -n true && df -h /nix/store /var/lib && free -h && readlink -f /run/current-system && readlink -f /nix/var/nix/profiles/system'
 ```
 
 Record the two system paths and check free space before copying the closure.
@@ -24,7 +24,7 @@ Generate test credentials as root on the Pi. Keep these runtime files for
 the duration of the test. The loop preserves an existing set on reruns.
 
 ```sh
-ssh homelab-pi 'sudo -n sh -s' <<'SH'
+ssh benjamin@10.201.0.1 'sudo -n sh -s' <<'SH'
 set -eu
 umask 077
 dir=/run/homelab-nixflix-test
@@ -39,7 +39,7 @@ done
 SH
 
 nixos-rebuild test --flake "$PWD#homelab-pi-nixflix-test" \
-  --target-host homelab-pi --elevate=sudo --no-reexec
+  --target-host benjamin@10.201.0.1 --elevate=sudo --no-reexec
 ```
 
 ## Verify and return to the baseline
@@ -48,7 +48,7 @@ Open a fresh Access SSH session from the Mac. Check sudo, the active and
 boot profile paths, failed units, resource usage and the readiness targets.
 
 ```sh
-ssh homelab-pi 'sudo -n id -u; readlink -f /run/current-system; readlink -f /nix/var/nix/profiles/system; systemctl --failed; systemctl list-units "*-ready.target"; free -h; df -h /nix/store /var/lib'
+ssh benjamin@10.201.0.1 'sudo -n id -u; readlink -f /run/current-system; readlink -f /nix/var/nix/profiles/system; systemctl --failed; systemctl list-units "*-ready.target"; free -h; df -h /nix/store /var/lib'
 ```
 
 Inspect the readiness-unit logs locally on the Pi if any checks fail. Check
