@@ -15,7 +15,7 @@
   ...
 }:
 let
-  infrastructureAddress = "10.200.0.5";
+  infrastructureAddress = "10.201.0.1";
   infrastructureEnabled = config.sops.secrets ? cloudflared-ssh-token;
   infrastructureCA = pkgs.writeText "cloudflare-infrastructure-ca.pub" ''
     ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBFtBfbPegfkA+ze2MhEU0fGyQCd/qVy3me/WccAF6DuRewwajEdZgYjb0U+ICC02TU6aKQ2hLUqiKG5Gfq30o5Q= open-ssh-ca@cloudflareaccess.org
@@ -141,7 +141,20 @@ in
   };
 
   systemd.services.cloudflared-web = cloudflaredService "cloudflared-web-token" "Cloudflare Tunnel for homelab web services";
-  systemd.services.cloudflared-ssh = cloudflaredService "cloudflared-ssh-token" "Cloudflare Tunnel for homelab SSH administration";
+  systemd.services.cloudflared-ssh = lib.mkMerge [
+    (cloudflaredService "cloudflared-ssh-token" "Cloudflare Tunnel for homelab SSH administration")
+    (lib.mkIf infrastructureEnabled {
+      # Pull in the address even when network.target is already active.
+      requires = [
+        "network-addresses-lo.service"
+        "firewall.service"
+      ];
+      after = [
+        "network-addresses-lo.service"
+        "firewall.service"
+      ];
+    })
+  ];
 
   # First boot uses LAN provisioning. Secrets are restored before activating
   # the normal host configuration.

@@ -43,8 +43,9 @@ and `tunnel run --token-file`.
 Before adding a route, verify private hostname resolution, the Gateway proxy
 and the IP range used for initial hostname resolution on the enrolled test
 device. Prefer an exact hostname for the first web test. Check client network
-overlap before adding any IP route. For SSH, use the exact infrastructure target `10.200.0.5/32` on
-`Homelab Pi`. The Pi binds the address to loopback and accepts only loopback
+overlap before adding any IP route. The existing `10.200.0.x` addresses serve
+professional infrastructure. For homelab SSH, use the exact target
+`10.201.0.1/32` on `Homelab Pi` after checking for overlap. The Pi binds the address to loopback and accepts only loopback
 SSH traffic to it. OpenSSH trusts the organisation's Access for Infrastructure
 CA on this address and disables static key authentication and forwarding there.
 The existing LAN provisioning path stays available until the infrastructure

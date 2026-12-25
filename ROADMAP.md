@@ -7,10 +7,10 @@ This file is the resumable source of truth for delivery status. Architecture and
 ## Resume here
 
 - Current milestone: M3 — Secrets and private remote access (in progress)
-- Current task: test the SSH connector, dedicated target and scoped CA trust on the Pi.
-- Blockers: live Pi activation and the Cloudflare infrastructure route and policy are pending. Break-glass access still needs a test.
-- Next action: temporarily activate the configuration from the Mac, verify the SSH connector and the loopback SSH target, then configure the exact Access for Infrastructure target and application.
-- Last validation: ARM64 flake checks, host build and SD image evaluation cover both connectors and the SSH target. The enrolled Mac retrieved the HTTP test page through `Homelab Pi Web`. Port 22 timed out at the test address and the test route was removed. The SSH connector and fresh-install restoration still need live verification.
+- Current task: publish and test the updated homelab SSH target, separate from the professional VPS addresses.
+- Blockers: the address and ordering changes await publication and Pi activation. Confirm the exact address is still unassigned in Cloudflare before creating its route.
+- Next action: activate the updated Pi configuration and verify `10.201.0.1/32` on loopback before configuring the exact Cloudflare target and SSH application. The Mac routes the address through WARP and the Pi has no specific route for it. See [ADR 0004](docs/decisions/0004-private-remote-access.md).
+- Last validation: ARM64 flake checks and the host build passed. The SSH connector became active on the Pi. After starting its address unit, `10.200.0.5/32` appeared on loopback and OpenSSH returned the host key. Private HTTP over WARP passed and SSH timed out on the temporary web route before removal.
 
 ## Milestones
 
