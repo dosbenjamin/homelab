@@ -1,0 +1,62 @@
+# homelab
+
+Personal, declarative, modular and AI-native self-hosted infrastructure, built on NixOS.
+
+The first use case is an automated media center (Jellyfin, the Arr applications, requests, subtitles and quality automation). The media center is one feature of the homelab, not its entire purpose.
+
+## Status
+
+The repository is at the bootstrap stage. There is no deployable host configuration, installation image or media stack yet; the Raspberry Pi hardware inventory is pending. See [ROADMAP.md](ROADMAP.md) for current status and the next action.
+
+## Direction
+
+- NixOS and Nix Flakes, with Git as the source of truth and dependencies pinned in `flake.lock`.
+- Reusable modules separate from host-specific hardware, network and identity configuration.
+- ARM64 Raspberry Pi first, with x86-64 and Proxmox support possible later.
+- Native NixOS services first; containers only when they provide a concrete benefit.
+- Declarative application configuration and idempotent API reconciliation where upstream supports it.
+- Secrets encrypted with sops-nix and age, never stored in plaintext.
+- Private remote access through the existing Cloudflare Zero Trust organisation, using WARP/Cloudflare One Client and Tunnel private network routes; public exposure is not the default.
+- Low-power operation and evidence-based tuning rather than speculative optimisation.
+- A future media assistant, separate from infrastructure automation and restricted to narrowly scoped tools.
+
+Detailed decisions and constraints are in [docs/architecture.md](docs/architecture.md) and [docs/decisions](docs/decisions).
+
+## Repository layout
+
+Only directories with current content are present.
+
+```text
+.
+├── docs/       Architecture and architecture decision records
+├── modules/    Reusable NixOS modules
+├── scripts/    Development and operational utilities
+└── tests/      Validation fixtures
+```
+
+Host configurations, custom packages and encrypted secrets will be added under `hosts/`, `packages/` and `secrets/` when there is real content for them.
+
+## Validation
+
+```sh
+./scripts/validate.sh
+```
+
+The script enables the required Nix experimental features for its own invocation. To format the flake and Nix files:
+
+```sh
+nix --extra-experimental-features 'nix-command flakes' fmt
+```
+
+If the flake files are not yet tracked by Git, pass the working tree explicitly as `path:/absolute/path/to/homelab`.
+
+## Documentation
+
+- [Architecture](docs/architecture.md)
+- [Architecture decision records](docs/decisions)
+- [Roadmap](ROADMAP.md)
+- [Agent instructions](AGENTS.md)
+
+## Secrets
+
+Never commit plaintext credentials, private keys or tokens. Encrypted secret material belongs in `secrets/` once sops-nix is configured; host age keys stay outside the repository.

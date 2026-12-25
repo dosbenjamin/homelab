@@ -1,0 +1,96 @@
+{
+  description = "Personal, declarative and modular homelab";
+
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
+
+    treefmt-nix = {
+      url = "github:numtide/treefmt-nix";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+  };
+
+  outputs =
+    {
+      self,
+      nixpkgs,
+      treefmt-nix,
+    }:
+    let
+      systems = [
+        "aarch64-linux"
+        "x86_64-linux"
+      ];
+
+      forAllSystems =
+        f:
+        nixpkgs.lib.genAttrs systems (
+          system:
+          f {
+            inherit system;
+            pkgs = import nixpkgs {
+              inherit system;
+            };
+          }
+        );
+
+      treefmtFor =
+        pkgs:
+        treefmt-nix.lib.evalModule pkgs {
+          projectRootFile = "flake.nix";
+
+          programs = {
+            deadnix.enable = true;
+            nixfmt.enable = true;
+            statix.enable = true;
+          };
+        };
+    in
+    {
+      nixosModules.base = ./modules/base/default.nix;
+
+      formatter = forAllSystems (
+        { pkgs, ... }:
+        (treefmtFor pkgs).config.build.wrapper
+      );
+
+      checks = forAllSystems (
+        {
+          pkgs,
+          system,
+          ...
+        }:
+        let
+          treefmt = treefmtFor pkgs;
+          base = import ./tests/base-eval.nix {
+            inherit nixpkgs system;
+            module = self.nixosModules.base;
+          };
+        in
+        {
+          formatting = treefmt.config.build.check self;
+
+          base-module-eval = builtins.seq base.config.system.build.toplevel.drvPath (
+            pkgs.runCommand "base-module-eval" { } ''
+              echo "base module evaluated successfully" > "$out"
+            ''
+          );
+        }
+      );
+
+      devShells = forAllSystems (
+        { pkgs, ... }:
+        let
+          treefmt = treefmtFor pkgs;
+        in
+        {
+          default = pkgs.mkShell {
+            packages = [
+              pkgs.git
+              treefmt.config.build.wrapper
+            ];
+          };
+        }
+      );
+    };
+}
