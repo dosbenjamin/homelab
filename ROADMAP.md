@@ -10,7 +10,7 @@ This file is the resumable source of truth for delivery status. Architecture and
 - Current task: run the temporary Pi configuration from the enrolled Mac. See [Pi test procedure](docs/nixflix-pi-test.md).
 - Blockers: this workspace cannot reach the Pi over Access SSH. M3 web routes and Jellyfin throughput require a running application.
 - Next action: build the pinned test commit from the Mac, check Pi storage over Access SSH at `benjamin@10.201.0.1`, activate temporarily and verify service wiring and rollback.
-- Last validation: the temporary Pi configuration built on ARM64, and repository validation passed for both Pi outputs. The previous M3 validation confirmed WARP access to a temporary HTTP page, Access-only SSH with sudo and a Cloudflare audit event.
+- Last validation: the temporary Pi configuration built on ARM64, and repository validation passed for both Pi outputs. Post-cutover procedure commands use the Access SSH target and passed the documentation diff check. The previous M3 validation confirmed WARP access to a temporary HTTP page, Access-only SSH with sudo and a Cloudflare audit event.
 
 ## Milestones
 

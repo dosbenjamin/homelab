@@ -75,26 +75,27 @@ ssh -o BatchMode=yes homelab-pi true
 
 `nix.settings.trusted-users = [ "@wheel" ]` in `modules/base` lets wheel
 administrators import closures with `nix-copy-closure`. Builds run through the
-Mac's configured Linux builder. From the homelab checkout:
+Mac's configured Linux builder. After the Access cutover, connect WARP on
+the enrolled Mac and run from the homelab checkout:
 
 ```sh
-nixos-rebuild switch --flake "${HOMELAB_DIR:-$HOME/homelab}#homelab-pi" --target-host homelab-pi --elevate=sudo --no-reexec
+nixos-rebuild switch --flake "${HOMELAB_DIR:-$HOME/homelab}#homelab-pi" --target-host benjamin@10.201.0.1 --elevate=sudo --no-reexec
 ```
 
-`--elevate=sudo` uses the temporary passwordless wheel sudo from M1 (revisit in
-M3). `--no-reexec` prevents the Mac client from evaluating a local `/etc/nixos`
+`--elevate=sudo` uses the passwordless wheel sudo configured for the Access administrator. `--no-reexec` prevents the Mac client from evaluating a local `/etc/nixos`
 configuration. Without it, remote `switch` and `--rollback` from the Mac
 launcher fail.
 
 Inspect generations with:
 
 ```sh
-ssh homelab-pi 'nixos-rebuild list-generations'
-ssh homelab-pi 'ls -l /nix/var/nix/profiles/system-*-link'
+ssh benjamin@10.201.0.1 'nixos-rebuild list-generations'
+ssh benjamin@10.201.0.1 'ls -l /nix/var/nix/profiles/system-*-link'
 ```
 
 ## M2 activation and rollback from the Mac
 
+This procedure applies before the Access cutover, while LAN provisioning is active.
 Run from the root of the Mac checkout containing the M2 changes. Confirm that
 the provisioning key works, the SSH connection arrives via `end0`, and
 passwordless sudo works. Record the active system and generation before activation.
@@ -116,8 +117,8 @@ If SSH becomes unavailable during this test, reboot into the previously
 selected generation.
 
 Once the checks pass, repeat the command with `switch` in place of `test`.
-Use the rollback command below, confirm that the original generation is active
-and that a fresh SSH session still has sudo, then reapply M2 with `switch`.
+For the M2 rollback rehearsal, run `nixos-rebuild switch --rollback --target-host homelab-pi --elevate=sudo --no-reexec`. Confirm that the original generation is active
+and that a fresh LAN SSH session still has sudo, then reapply M2 with `switch`.
 Record the generations and results in the roadmap before closing M2.
 
 ## One-time bootstrap for images without `trusted-users`
@@ -138,10 +139,12 @@ flake inputs.
 
 ## Rollback
 
-Switch the running system to the previous generation from the Mac:
+After the Access cutover, connect WARP on the Mac and switch to the previous
+generation through Access. If that generation predates Access SSH, arrange
+local access before rolling back.
 
 ```sh
-nixos-rebuild switch --rollback --target-host homelab-pi --elevate=sudo --no-reexec
+nixos-rebuild switch --rollback --target-host benjamin@10.201.0.1 --elevate=sudo --no-reexec
 ```
 
 or locally on the Pi:
@@ -150,7 +153,8 @@ or locally on the Pi:
 sudo nixos-rebuild switch --rollback
 ```
 
-Verify with `nixos-rebuild list-generations`; SSH remains reachable. NixOS
+Verify with `nixos-rebuild list-generations` and open a fresh SSH session using
+the access path configured in the selected generation. NixOS
 generations roll back the system closure only, not application state or media.
 
 ## Recovery
@@ -203,11 +207,12 @@ If the key already exists, read its public recipient with the last command.
 `age-keygen -o` refuses to overwrite an existing identity. Record the
 `age1…` recipient for the future `.sops.yaml` creation rule.
 
-On the Mac, pipe the key over the trusted provisioning connection into
-`age -p` and store the passphrase separately.
+On the Mac, pipe the key into `age -p` and store the passphrase separately.
+Use the Access target below once enrolled and connected to WARP. During initial
+LAN provisioning, use the provisioning alias for this backup.
 
 ```sh
-ssh -T homelab-pi 'sudo -n cat /var/lib/sops-nix/age-key.txt' |
+ssh -T benjamin@10.201.0.1 'sudo -n cat /var/lib/sops-nix/age-key.txt' |
   age -p -o "$HOME/homelab-pi.agekey.age"
 ```
 
@@ -253,10 +258,10 @@ the encrypted web tunnel token through sops-nix and passes it to
 before activating that generation on a fresh install.
 
 After a temporary activation from the Mac, check the service and its runtime
-secret over LAN SSH without printing the token:
+secret over Access SSH from the enrolled Mac without printing the token:
 
 ```sh
-ssh homelab-pi 'sudo -n test -s /run/secrets/cloudflared-web-token && systemctl is-active cloudflared-web.service'
+ssh benjamin@10.201.0.1 'sudo -n test -s /run/secrets/cloudflared-web-token && systemctl is-active cloudflared-web.service'
 ```
 
 Confirm that the tunnel shows a healthy connector in the Cloudflare dashboard.
