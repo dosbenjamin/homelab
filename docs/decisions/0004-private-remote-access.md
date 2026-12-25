@@ -22,7 +22,7 @@ Use private-by-default remote access through the existing Cloudflare Zero Trust 
 - Audit existing routes and tunnels before adding anything; avoid CIDR overlap and document Cloudflare-side changes.
 - WARP enrollment, identity and device revocation are part of the security boundary. Keep application authentication enabled and use Gateway or Access policies where they add value.
 - Use Access for Infrastructure for privileged SSH and supported infrastructure targets. Administrators connect through the Cloudflare One Client; Access policies use the existing identity provider, with MFA and device posture where available. The target trusts the Cloudflare SSH CA and issues short-lived certificates, with audit logging.
-- The installed system accepts SSH only via Access for Infrastructure. The SD-card provisioning image retains the temporary LAN key to bootstrap an empty card and restore the host identity.
+- The installed system accepts SSH only via Access for Infrastructure. The SD-card provisioning image retains the temporary LAN key to bootstrap an empty card and restore the host identity over SSH to the Pi's current LAN address.
 - Physical recovery uses a local boot rollback or a fresh provisioning image and restoration of the host identity. A dedicated LAN recovery key is unnecessary for this design. The physical recovery procedure still needs a live test.
 - No inbound ports or public hostnames are opened by default.
 - Resolve the address model during host setup: a CIDR route requires a private listening address or local reverse proxy; hostname routing may allow loopback-only services if the required Cloudflare features are available.

@@ -2,7 +2,12 @@
 
 ## Status and scope
 
-This document describes the target architecture and the constraints that apply now. The repository contains the initial `hosts/homelab-pi` configuration for a Raspberry Pi 4 Model B Rev 1.1 with 4 GiB RAM, SD-card boot and `end0` Ethernet DHCP. The configured image has been built, flashed and booted, temporary LAN SSH provisioning access is verified, and remote NixOS rebuilds from the Mac with generation rollback are verified. The M2 host baseline declares a default-deny firewall, `end0`-only temporary SSH with hardening, a locked admin password and no speculative storage or tuning; the baseline is active on the Pi and rollback has been verified. No service is deployed yet; storage layout is recorded (29.7 GiB SD card) and hardware-specific tuning decisions remain open. Operational procedures are in [installation-and-recovery.md](installation-and-recovery.md).
+The Raspberry Pi 4 runs the declared NixOS host configuration on its
+29.7 GiB SD card with Ethernet DHCP on `end0`. Remote rebuilds and rollback
+have been verified. The active system uses a default-deny firewall and
+Cloudflare Access for Infrastructure for SSH. The provisioning image uses
+direct SSH to the Pi's current LAN address with a dedicated key. Operational
+procedures are in [installation and recovery](installation-and-recovery.md).
 
 The homelab is personal infrastructure. The automated media center is its first use case; additional services, x86-64 hosts and virtual machines may follow. The architecture should stay small and grow only when a real requirement appears.
 
@@ -29,7 +34,7 @@ scripts/    Validation and operational tooling
 tests/      Evaluation checks and, later, integration tests
 ```
 
-The web tunnel credential is encrypted under `secrets/`. Empty future directories are not created.
+Both tunnel credentials are encrypted under `secrets/`. Empty future directories are not created.
 
 Rules for reusable modules:
 
@@ -40,7 +45,7 @@ Rules for reusable modules:
 
 ### Current base module
 
-`modules/base` only configures Nix daemon hygiene: Flakes, store optimisation, bounded garbage collection and wheel-group Nix daemon trust so Mac administrators can copy closures for remote deployment. `tests/base-eval.nix` is an evaluation-only fixture, not a deployable host. Boot, storage, networking, SSH, users and temporary provisioning access for `homelab-pi` live in `hosts/homelab-pi`; they move into reusable modules only when a second host has the same need. M3 adds sops-nix and the web tunnel credential to the Pi configuration.
+`modules/base` only configures Nix daemon hygiene: Flakes, store optimisation, bounded garbage collection and wheel-group Nix daemon trust so Mac administrators can copy closures for remote deployment. `tests/base-eval.nix` is an evaluation-only fixture, not a deployable host. Boot, storage, networking, SSH, users and temporary provisioning access for `homelab-pi` live in `hosts/homelab-pi`; they move into reusable modules only when a second host has the same need. The Pi configuration uses sops-nix for the web and infrastructure tunnel credentials.
 
 ## NixOS and dependency management
 
@@ -100,7 +105,11 @@ Cloudflare documents that its restriction on delivering video with Cloudflare do
 
 SSH administration is mediated by Cloudflare Access for Infrastructure using short-lived certificates, not long-lived user SSH keys. SSH is not exposed as a generic private-network route through the web tunnel. Password authentication and direct root login are disabled. The SSH daemon trusts only the Cloudflare SSH CA, with a documented offline break-glass path that does not expose SSH publicly. Cloudflare's implementation still requires a Cloudflare Tunnel connector on the server; the M3 design keeps web route scope and infrastructure targets/policies separate.
 
-During installation and before M3, temporary key-based provisioning access is allowed on the private LAN only. The configured install image may include the corresponding public key so a headless first boot is reachable, but never the private key. Access for Infrastructure becomes the administration path in M3 after host secrets and tunnel credentials are provisioned outside Git, and the temporary provisioning access is then removed or disabled. Bringing Access for Infrastructure up on the very first boot would need an explicit flash-time or first-boot secret-provisioning path; it is not assumed.
+The provisioning image enables temporary key-based SSH on the private LAN.
+Connect directly to the current DHCP address with the provisioning key.
+After restoring the host identity and activating the normal generation, use
+the Access target from an enrolled WARP client. The
+[installation procedure](installation-and-recovery.md) documents both paths.
 
 No public SSH port is opened by default.
 
@@ -122,7 +131,7 @@ No public SSH port is opened by default.
 
 ## Media stack
 
-No media service is installed in the bootstrap.
+Media services are pending runtime validation using the [temporary Pi test configuration](nixflix-pi-test.md).
 
 The provisional direction, subject to a spike recorded in ADR 0002, is:
 

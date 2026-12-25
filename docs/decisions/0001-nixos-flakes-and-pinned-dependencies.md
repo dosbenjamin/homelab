@@ -5,7 +5,7 @@
 
 ## Context
 
-The homelab must be reproducible, declarative and reviewable, and must eventually support more than one machine architecture. The current environment provides Nix, while the target host is not yet installed or fully specified.
+The homelab must be reproducible, declarative and reviewable, and must eventually support more than one machine architecture. At bootstrap, the environment provided Nix and the target host had yet to be installed.
 
 ## Decision
 
@@ -17,7 +17,7 @@ Use NixOS with Nix Flakes and Git as the source of truth.
 - Keep reusable modules in `modules/` and host-specific composition in `hosts/` once real hosts exist.
 - Do not expose a `nixosConfigurations` host until there is real hardware and identity information.
 
-The repository currently declares tooling and a base module but no deployable host.
+The initial repository declared tooling and a base module. The Pi host configuration was added after hardware inventory in M1.
 
 ## Consequences
 
