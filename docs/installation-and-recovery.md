@@ -50,26 +50,19 @@ contains public configuration only; the temporary LAN provisioning public key is
 in `hosts/homelab-pi/default.nix`, while private keys and secrets are never
 embedded (ADR 0006).
 
-After first boot the Pi obtains a DHCP address on `end0`. SSH provisioning uses
-the matching private key on the Mac, kept outside Git at
-`~/.ssh/homelab_pi_provisioning` and backed up separately. The Mac's separate
-nix-darwin repository provides the declarative `~/.ssh/config` alias:
-
-```sshconfig
-Host homelab-pi
-  HostName 192.168.0.59
-  User benjamin
-  IdentityFile ~/.ssh/homelab_pi_provisioning
-  IdentitiesOnly yes
-```
-
-It also provides a `nixos-rebuild` launcher that uses the homelab flake's locked
-nixpkgs and accepts `HOMELAB_DIR` (default `~/homelab`). If the DHCP address
-changes, update the alias (or configure a DHCP reservation). Check access with:
+After first boot the Pi obtains a DHCP address on `end0`. Look up the current
+lease on the router or read the address from the Pi's local console. On the Mac,
+set `pi_lan_ip` to that address. SSH provisioning uses the matching private key
+at `~/.ssh/homelab_pi_provisioning`, kept outside Git and backed up separately.
 
 ```sh
-ssh -o BatchMode=yes homelab-pi true
+pi_lan_ip='<current Pi LAN IPv4 address>'
+ssh -o BatchMode=yes -o IdentitiesOnly=yes -i "$HOME/.ssh/homelab_pi_provisioning" "benjamin@$pi_lan_ip" true
 ```
+
+The Mac's nix-darwin configuration provides a `nixos-rebuild` launcher that
+uses the homelab flake's locked nixpkgs and accepts `HOMELAB_DIR`
+(default `~/homelab`).
 
 ## Remote rebuild from the Mac
 
@@ -101,14 +94,15 @@ the provisioning key works, the SSH connection arrives via `end0`, and
 passwordless sudo works. Record the active system and generation before activation.
 
 ```sh
-ssh -o BatchMode=yes homelab-pi 'ip -brief address show end0; echo "$SSH_CONNECTION"; sudo -n true && readlink -f /run/current-system && nixos-rebuild list-generations'
+ssh -o BatchMode=yes -o IdentitiesOnly=yes -i "$HOME/.ssh/homelab_pi_provisioning" "benjamin@$pi_lan_ip" 'ip -brief address show end0; echo "$SSH_CONNECTION"; sudo -n true && readlink -f /run/current-system && nixos-rebuild list-generations'
 ```
 
 With a way to restart the Pi locally if SSH becomes unavailable, activate the
 configuration temporarily. This leaves the previous boot configuration selected.
 
 ```sh
-nixos-rebuild test --flake "$PWD#homelab-pi" --target-host homelab-pi --elevate=sudo --no-reexec
+NIX_SSHOPTS='-o IdentitiesOnly=yes -i ~/.ssh/homelab_pi_provisioning' \
+  nixos-rebuild test --flake "$PWD#homelab-pi" --target-host "benjamin@$pi_lan_ip" --elevate=sudo --no-reexec
 ```
 
 Open a fresh SSH session, repeat the sudo check and inspect the active
@@ -117,8 +111,15 @@ If SSH becomes unavailable during this test, reboot into the previously
 selected generation.
 
 Once the checks pass, repeat the command with `switch` in place of `test`.
-For the M2 rollback rehearsal, run `nixos-rebuild switch --rollback --target-host homelab-pi --elevate=sudo --no-reexec`. Confirm that the original generation is active
-and that a fresh LAN SSH session still has sudo, then reapply M2 with `switch`.
+For the M2 rollback rehearsal, use the same LAN address and key.
+
+```sh
+NIX_SSHOPTS='-o IdentitiesOnly=yes -i ~/.ssh/homelab_pi_provisioning' \
+  nixos-rebuild switch --rollback --target-host "benjamin@$pi_lan_ip" --elevate=sudo --no-reexec
+```
+
+Confirm that the original generation is active and that a fresh LAN SSH session
+still has sudo, then reapply M2 with `switch`.
 Record the generations and results in the roadmap before closing M2.
 
 ## One-time bootstrap for images without `trusted-users`
@@ -128,9 +129,9 @@ If a running system does not trust wheel users for remote imports yet,
 once locally from a repository archive:
 
 ```sh
-git archive HEAD | ssh homelab-pi 'rm -rf /tmp/homelab-bootstrap && mkdir -p /tmp/homelab-bootstrap && tar -xf - -C /tmp/homelab-bootstrap'
-ssh homelab-pi 'sudo nixos-rebuild switch --flake path:/tmp/homelab-bootstrap#homelab-pi'
-ssh homelab-pi 'rm -rf /tmp/homelab-bootstrap'
+git archive HEAD | ssh -o IdentitiesOnly=yes -i "$HOME/.ssh/homelab_pi_provisioning" "benjamin@$pi_lan_ip" 'rm -rf /tmp/homelab-bootstrap && mkdir -p /tmp/homelab-bootstrap && tar -xf - -C /tmp/homelab-bootstrap'
+ssh -o IdentitiesOnly=yes -i "$HOME/.ssh/homelab_pi_provisioning" "benjamin@$pi_lan_ip" 'sudo nixos-rebuild switch --flake path:/tmp/homelab-bootstrap#homelab-pi'
+ssh -o IdentitiesOnly=yes -i "$HOME/.ssh/homelab_pi_provisioning" "benjamin@$pi_lan_ip" 'rm -rf /tmp/homelab-bootstrap'
 ```
 
 Images built from the current flake already include `trusted-users`, so this
@@ -209,7 +210,8 @@ If the key already exists, read its public recipient with the last command.
 
 On the Mac, pipe the key into `age -p` and store the passphrase separately.
 Use the Access target below once enrolled and connected to WARP. During initial
-LAN provisioning, use the provisioning alias for this backup.
+LAN provisioning, use `"benjamin@$pi_lan_ip"` with the explicit key options
+from the first-boot SSH check.
 
 ```sh
 ssh -T benjamin@10.201.0.1 'sudo -n cat /var/lib/sops-nix/age-key.txt' |
@@ -224,8 +226,8 @@ age -d "$backup_file" |
   age-keygen -y
 ```
 
-After a reinstall, restore the verified backup over the available trusted LAN
-provisioning path before activating a generation with declared secrets. Confirm
+After a reinstall, set `pi_lan_ip` to the current DHCP address and restore
+the verified backup over the trusted LAN provisioning path before activating a generation with declared secrets. Confirm
 that the backup decrypts to the recorded public recipient first. The remote
 shell refuses to overwrite an existing identity. Run from the Mac in a
 `bash` or `zsh` shell with the pinned age tools available.
@@ -235,7 +237,7 @@ shell refuses to overwrite an existing identity. Run from the Mac in a
   set -e
   set -o pipefail
   age -d "$backup_file" |
-    ssh -T homelab-pi "sudo -n sh -c 'set -C; umask 077; install -d -o root -g root -m 0700 /var/lib/sops-nix && cat > /var/lib/sops-nix/age-key.txt'"
+    ssh -T -o IdentitiesOnly=yes -i "$HOME/.ssh/homelab_pi_provisioning" "benjamin@$pi_lan_ip" "sudo -n sh -c 'set -C; umask 077; install -d -o root -g root -m 0700 /var/lib/sops-nix && cat > /var/lib/sops-nix/age-key.txt'"
 )
 ```
 
