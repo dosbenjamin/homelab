@@ -20,8 +20,9 @@ rebuilds and recovery. Architecture and decisions live in
 ## Host foundation baseline (M2)
 
 Declared in `hosts/homelab-pi` and evaluated by `./scripts/validate.sh`;
-deployment to `homelab-pi` and a rollback test of these changes are still
-pending.
+deployed from the Mac to `homelab-pi` as generation 4. Rollback to generation 3
+and reactivation of generation 4 succeeded. The operator confirmed the live
+checks after final reactivation.
 
 - Firewall: default-deny inbound; TCP 22 is allowed only on the `end0` LAN
   interface for temporary provisioning SSH.
@@ -35,10 +36,6 @@ pending.
   workload is measured.
 - Services: only OpenSSH (temporary provisioning) is enabled in addition to the
   base module's Nix garbage collection; no media or other service is deployed.
-
-The stored hardware facts are the Raspberry Pi 4 inventory above; the
-M2 rebuild/rollback verification must be repeated on the real host before the
-milestone is closed.
 
 ## Fresh install from a configured image
 

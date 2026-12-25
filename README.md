@@ -6,7 +6,7 @@ The first use case is an automated media center (Jellyfin, the Arr applications,
 
 ## Status
 
-The repository contains the initial `homelab-pi` host configuration for a Raspberry Pi 4 Model B Rev 1.1 (4 GiB RAM, SD-card boot, `end0` Ethernet DHCP). The configured image has been built, flashed and booted, temporary LAN SSH provisioning access is verified, and remote NixOS rebuilds from the Mac with generation rollback are verified. The M2 host baseline declares a default-deny firewall, `end0`-only temporary SSH with hardening, a locked admin password and no speculative storage or tuning; deploying and rollback-testing that baseline on the Pi is pending. No service is deployed yet; storage layout is recorded (29.7 GiB SD card) and hardware-specific tuning decisions remain open. See [docs/installation-and-recovery.md](docs/installation-and-recovery.md) for installation and recovery procedures.
+The repository contains the initial `homelab-pi` host configuration for a Raspberry Pi 4 Model B Rev 1.1 (4 GiB RAM, SD-card boot, `end0` Ethernet DHCP). The configured image has been built, flashed and booted, temporary LAN SSH provisioning access is verified, and remote NixOS rebuilds from the Mac with generation rollback are verified. The M2 host baseline declares a default-deny firewall, `end0`-only temporary SSH with hardening, a locked admin password and no speculative storage or tuning; the baseline is active on the Pi and rollback has been verified. No service is deployed yet; storage layout is recorded (29.7 GiB SD card) and hardware-specific tuning decisions remain open. See [docs/installation-and-recovery.md](docs/installation-and-recovery.md) for installation and recovery procedures.
 
 ## Direction
 

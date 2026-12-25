@@ -6,12 +6,11 @@ This file is the resumable source of truth for delivery status. Architecture and
 
 ## Resume here
 
-- Current milestone: M2 — Host foundation (in progress)
-- Current task: M2 — activate and verify the host security baseline on the Pi
-- Next milestone: M3 — Secrets and private remote access
-- Blockers: the Mac and private LAN are unavailable from the current validation environment
-- Next action: follow the [M2 activation and rollback procedure](docs/installation-and-recovery.md#m2-activation-and-rollback-from-the-mac) from the Mac, then record the verified generations
-- Last validation: `./scripts/validate.sh` passed on 2026-12-25 on Linux ARM64. Mac build, Pi activation and M2 rollback are pending.
+- Current milestone: M3 — Secrets and private remote access (not started)
+- Current task: provision host and recovery age recipients
+- Blockers: none recorded
+- Next action: generate the age identities outside Git and document host key recovery
+- Last validation: `./scripts/validate.sh` passed on Linux ARM64. Mac deployment of generation 4, rollback to generation 3 and reactivation of generation 4 verified on the Pi. The operator confirmed live M2 checks after final reactivation.
 
 ## Milestones
 
@@ -56,7 +55,7 @@ Done when: the host boots the declared system, rollback has been tested, and ins
 
 ### M2 — Host foundation
 
-Status: In progress
+Status: Done (2026-12-25)
 
 Depends on: M1
 
@@ -65,7 +64,8 @@ Outcome: host-specific composition with reliable storage, private networking and
 - [x] Compose the host configuration using the base module, setting `networking.hostName` from the recorded inventory
 - [x] Configure firewall defaults, SSH hardening and admin users
 - [x] Enable only services with an immediate purpose (OpenSSH for temporary provisioning, plus base Nix garbage collection)
-- [ ] Test build/deploy path and rollback on the real host after the M2 changes
+- [x] Test build/deploy path and rollback on the real host after the M2 changes
+- [x] Leave M2 active and verify fresh SSH over `end0`, sudo and the active firewall rules
 
 Done when: the host configuration evaluates, the Mac deploys it to the Pi, a fresh SSH session over `end0` has working sudo, and generation rollback is verified.
 
