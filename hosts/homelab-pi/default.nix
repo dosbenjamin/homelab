@@ -23,17 +23,32 @@ _: {
 
   networking.hostName = "homelab-pi";
   networking.useDHCP = true;
+
+  # Default-deny inbound firewall. The only recorded storage is the ext4 root
+  # on the SD card and the inventory records no swap; no extra mounts, swap or
+  # tuning are declared before a workload is measured.
+  #
+  # Temporary provisioning SSH is exposed only on the private LAN interface
+  # end0 until M3 replaces key access with Access for Infrastructure and a
+  # tested break-glass path (ADR 0004).
   networking.firewall.enable = true;
+  networking.firewall.interfaces.end0.allowedTCPPorts = [ 22 ];
 
   # Temporary SSH provisioning on the private LAN until M3 configures Access
   # for Infrastructure and a tested break-glass path.
   services.openssh = {
     enable = true;
-    openFirewall = true;
+    openFirewall = false;
     settings = {
+      AllowUsers = [ "benjamin" ];
+      AuthenticationMethods = "publickey";
       PasswordAuthentication = false;
       KbdInteractiveAuthentication = false;
+      PermitEmptyPasswords = false;
       PermitRootLogin = "no";
+      LoginGraceTime = "30s";
+      MaxAuthTries = 3;
+      X11Forwarding = false;
     };
   };
 
@@ -41,6 +56,9 @@ _: {
   users.users.benjamin = {
     isNormalUser = true;
     description = "Benjamin";
+    # Password login stays disabled; administration uses SSH keys until M3
+    # introduces short-lived certificates. Break-glass is decided in M3.
+    hashedPassword = "!";
     extraGroups = [ "wheel" ];
     openssh.authorizedKeys.keys = [
       # Temporary provisioning public key for M1–M3. The private key stays

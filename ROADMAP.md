@@ -6,12 +6,12 @@ This file is the resumable source of truth for delivery status. Architecture and
 
 ## Resume here
 
-- Current milestone: M2 — Host foundation (not started)
-- Current task: M2 — review the host foundation checklist against the existing configuration and choose the first change supported by measured facts
+- Current milestone: M2 — Host foundation (in progress)
+- Current task: M2 — activate and verify the host security baseline on the Pi
 - Next milestone: M3 — Secrets and private remote access
-- Blockers: storage, swap and tuning decisions require workload measurements; M3 depends on M2
-- Next action: assess M2 checklist items (storage/mounts, tuning, firewall, SSH hardening, admin setup, minimal services) and plan the first measured change
-- Last validation: `./scripts/validate.sh` passed on 2026-12-25 after documentation updates; remote rebuild from the Mac (generation 3) and rollback to generation 2 verified on `homelab-pi`
+- Blockers: the Mac and private LAN are unavailable from the current validation environment
+- Next action: follow the [M2 activation and rollback procedure](docs/installation-and-recovery.md#m2-activation-and-rollback-from-the-mac) from the Mac, then record the verified generations
+- Last validation: `./scripts/validate.sh` passed on 2026-12-25 on Linux ARM64. Mac build, Pi activation and M2 rollback are pending.
 
 ## Milestones
 
@@ -56,19 +56,18 @@ Done when: the host boots the declared system, rollback has been tested, and ins
 
 ### M2 — Host foundation
 
-Status: Not started
+Status: In progress
 
 Depends on: M1
 
 Outcome: host-specific composition with reliable storage, private networking and a minimal security baseline.
 
-- [ ] Compose the host configuration using the base module, setting `networking.hostName` from the recorded inventory
-- [ ] Configure declarative storage mounts and host-appropriate tuning only after measurement
-- [ ] Configure firewall defaults, SSH hardening and admin users
-- [ ] Enable only services with an immediate purpose
-- [ ] Test build/deploy path and rollback on the real host
+- [x] Compose the host configuration using the base module, setting `networking.hostName` from the recorded inventory
+- [x] Configure firewall defaults, SSH hardening and admin users
+- [x] Enable only services with an immediate purpose (OpenSSH for temporary provisioning, plus base Nix garbage collection)
+- [ ] Test build/deploy path and rollback on the real host after the M2 changes
 
-Done when: the host configuration evaluates, rebuilds safely and can be rolled back; tuning decisions reference measured hardware facts.
+Done when: the host configuration evaluates, the Mac deploys it to the Pi, a fresh SSH session over `end0` has working sudo, and generation rollback is verified.
 
 ### M3 — Secrets and private remote access
 
@@ -102,6 +101,7 @@ Outcome: Jellyfin, Radarr, Sonarr, Prowlarr, Seerr, Bazarr, Recyclarr and an aut
 - [ ] Time-box the Nixflix aarch64/NixOS 26.11 compatibility spike from ADR 0002
 - [ ] Accept or reject Nixflix and record the result; use native modules plus a thin reconciliation layer if needed
 - [ ] Define storage layout, service users/groups and permissions
+- [ ] Measure the workload and declare any needed storage mounts, swap or tuning
 - [ ] Configure Jellyfin libraries, Arr connections, Seerr, download client and indexes from declarative configuration
 - [ ] Configure Recyclarr/TRaSH baseline and Bazarr integration
 - [ ] Verify backups cover state and configuration; document operational procedures

@@ -17,6 +17,29 @@ rebuilds and recovery. Architecture and decisions live in
 - Admin user: `benjamin` in `wheel`, timezone `Europe/Brussels`, locale
   `en_US.UTF-8`.
 
+## Host foundation baseline (M2)
+
+Declared in `hosts/homelab-pi` and evaluated by `./scripts/validate.sh`;
+deployment to `homelab-pi` and a rollback test of these changes are still
+pending.
+
+- Firewall: default-deny inbound; TCP 22 is allowed only on the `end0` LAN
+  interface for temporary provisioning SSH.
+- SSH: public-key authentication only, restricted to `benjamin`; password,
+  keyboard-interactive, empty-password, root and X11 logins are disabled;
+  `LoginGraceTime` is 30 s and `MaxAuthTries` is 3.
+- Admin user: `users.mutableUsers = false`, `benjamin` is in `wheel` and has a
+  locked password (`!`). Temporary passwordless sudo remains until M3.
+- Storage and tuning: only the 29.7 GiB ext4 SD root exists and there is no
+  swap. No extra mounts, swap, zram or sysctl tuning are declared before a
+  workload is measured.
+- Services: only OpenSSH (temporary provisioning) is enabled in addition to the
+  base module's Nix garbage collection; no media or other service is deployed.
+
+The stored hardware facts are the Raspberry Pi 4 inventory above; the
+M2 rebuild/rollback verification must be repeated on the real host before the
+milestone is closed.
+
 ## Fresh install from a configured image
 
 Build the host image on the Mac (requires the configured Linux builder):
@@ -72,6 +95,33 @@ Inspect generations with:
 ssh homelab-pi 'nixos-rebuild list-generations'
 ssh homelab-pi 'ls -l /nix/var/nix/profiles/system-*-link'
 ```
+
+## M2 activation and rollback from the Mac
+
+Run from the root of the Mac checkout containing the M2 changes. Confirm that
+the provisioning key works, the SSH connection arrives via `end0`, and
+passwordless sudo works. Record the active system and generation before activation.
+
+```sh
+ssh -o BatchMode=yes homelab-pi 'ip -brief address show end0; echo "$SSH_CONNECTION"; sudo -n true && readlink -f /run/current-system && nixos-rebuild list-generations'
+```
+
+With a way to restart the Pi locally if SSH becomes unavailable, activate the
+configuration temporarily. This leaves the previous boot configuration selected.
+
+```sh
+nixos-rebuild test --flake "$PWD#homelab-pi" --target-host homelab-pi --elevate=sudo --no-reexec
+```
+
+Open a fresh SSH session, repeat the sudo check and inspect the active
+firewall rules to confirm the TCP 22 allowance is restricted to `end0`.
+If SSH becomes unavailable during this test, reboot into the previously
+selected generation.
+
+Once the checks pass, repeat the command with `switch` in place of `test`.
+Use the rollback command below, confirm that the original generation is active
+and that a fresh SSH session still has sudo, then reapply M2 with `switch`.
+Record the generations and results in the roadmap before closing M2.
 
 ## One-time bootstrap for images without `trusted-users`
 
