@@ -7,11 +7,11 @@ This file is the resumable source of truth for delivery status. Architecture and
 ## Resume here
 
 - Current milestone: M0 — Repository bootstrap and architecture (done)
-- Current task: M1 — initial `hosts/homelab-pi` configuration created (Raspberry Pi 4, SD-card boot, Ethernet DHCP, admin `benjamin`, temporary provisioning key, `Europe/Brussels`, English); pinned `sd-card` image path and configuration evaluate, but no image has been built
+- Current task: M1 — `homelab-pi` SD-card image built on the Mac through the Linux builder; the final copy/checksum steps were made portable for macOS, so rerun the script to retrieve the image and proceed to flash/boot test
 - Next milestone: M1 — Hardware inventory and NixOS installation
-- Blockers: no Linux builder configured for building the `aarch64-linux` image from macOS; RAM remains unknown until first boot
-- Next action: configure the Mac Linux builder (local VM or remote SSH builder), build the `homelab-pi` SD-card image, flash it and verify headless LAN SSH access
-- Last validation: `./scripts/validate.sh` passed on 2026-12-25 (aarch64-linux built, including `nixosConfigurations.homelab-pi` evaluation); the `sd-card` image attribute evaluated but was not built; x86_64-linux checks were not built here
+- Blockers: flash/boot verification and first-boot hardware inventory (RAM and exact board revision) are pending
+- Next action: rerun `./scripts/build-install-image.sh homelab-pi ~/Downloads` and verify its SHA-256 checksum; then flash the SD card (with approval) and verify headless LAN SSH access
+- Last validation: `./scripts/validate.sh` passed on 2026-12-25 (aarch64-linux built, including `nixosConfigurations.homelab-pi` evaluation); the `homelab-pi` SD-card image built successfully on the Mac Linux builder; image not yet flashed or boot-tested
 
 ## Milestones
 
@@ -31,7 +31,7 @@ Done when: `./scripts/validate.sh` passes and the roadmap records the result and
 
 ### M1 — Hardware inventory and NixOS installation
 
-Status: Blocked — host configuration ready; image build and boot verification pending
+Status: In progress — host configuration and image built; flash/boot verification pending
 
 Outcome: the Raspberry Pi runs NixOS with a reproducible, verified installation path and temporary key-based provisioning access on the private network.
 
@@ -41,13 +41,14 @@ Outcome: the Raspberry Pi runs NixOS with a reproducible, verified installation 
 - [x] Choose host-specific images built from the flake for fresh installs (ADR 0006)
 - [x] Add `scripts/build-install-image.sh` to fetch pinned NixOS inputs as needed and build the configured host image without embedding secrets
 - [x] Verify the pinned NixOS 26.11 `sd-card` image includes Raspberry Pi 4 support (U-Boot, Pi 4 DTBs, generic kernel and extlinux); boot test still required
-- [ ] Configure a Linux builder for building the `aarch64-linux` image from macOS
-- [ ] Build and boot-test the configured image on the exact Pi model and storage medium, including headless first-boot LAN provisioning
+- [x] Configure a Linux builder for building the `aarch64-linux` image from macOS
+- [x] Build the configured `homelab-pi` SD-card image on macOS through the Linux builder
+- [ ] Flash and boot-test the configured image on the exact Pi model and storage medium, including headless first-boot LAN provisioning
 - [ ] Install NixOS and verify boot and generation rollback
 - [ ] Verify temporary key-based SSH provisioning access on the LAN/private path
 - [ ] Record installation and recovery notes
 
-Done when: the host boots the declared system, rollback has been tested, and installation facts are captured in `hosts/` and docs. No image is generated before these facts exist.
+Done when: the host boots the declared system, rollback has been tested, and installation facts are captured in `hosts/` and docs. No image is generated with assumed hardware facts.
 
 ### M2 — Host foundation
 

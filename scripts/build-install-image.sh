@@ -80,7 +80,16 @@ fi
 mkdir -p "$output_dir"
 image_name=$(basename "$image_relative_path")
 destination="${output_dir}/${image_name}"
-cp -f --reflink=auto "$image_source" "$destination"
+cp -f "$image_source" "$destination"
+
+if command -v sha256sum >/dev/null 2>&1; then
+  checksum=$(sha256sum "$destination" | awk '{print $1}')
+elif command -v shasum >/dev/null 2>&1; then
+  checksum=$(shasum -a 256 "$destination" | awk '{print $1}')
+else
+  echo "error: neither sha256sum nor shasum is available to compute the image checksum." >&2
+  exit 1
+fi
 
 echo "==> Wrote ${destination}"
-echo "==> SHA-256: $(sha256sum "$destination" | awk '{print $1}')"
+echo "==> SHA-256: ${checksum}"
