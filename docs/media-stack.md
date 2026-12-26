@@ -1,15 +1,15 @@
 # Permanent media stack configuration
 
-`homelab-pi-media` extends the SD Jellyfin pilot with the full Nixflix stack:
-Jellyfin, Radarr, Sonarr, Prowlarr, Seerr, Recyclarr, qBittorrent and native
-Bazarr. It uses the same `/srv/homelab-media` data root and
-`/var/lib/homelab-media` state root as the pilot and is the production output
-active on the Pi since 2026-12-26. The normal `homelab-pi` output remains the
-base provisioning and recovery configuration.
+`homelab-pi-media` composes the base host configuration with the private
+Jellyfin module and the full Nixflix stack: Jellyfin, Radarr, Sonarr, Prowlarr,
+Seerr, Recyclarr, qBittorrent and native Bazarr. It uses the
+`/srv/homelab-media` data root and `/var/lib/homelab-media` state root and is
+the production output active on the Pi since 2026-12-26. The normal
+`homelab-pi` output remains the base provisioning and recovery configuration.
 
-The SD pilot, USB media candidate and Nixflix acquisition fixtures remain
-separate outputs. The USB drive remains unmounted and its cutover is pending
-the extended SMART verification described in the [test notes](nixflix-pi-test.md#usb-media-migration).
+The `homelab-pi-jellyfin-usb` output remains the separate USB media
+candidate. The USB drive remains unmounted and its cutover is pending the
+extended SMART verification described below.
 
 ## Storage layout
 
@@ -39,6 +39,51 @@ atomic moves. The media roots contain self-ignoring `.ignore` placeholders so
 Jellyfin's fresh-state library validation persists the physical folders and
 later import notifications can refresh them.
 
+## USB media migration
+
+The dedicated USB disk is a 2 TB Seagate ST2000DM001-1CH164, serial
+`Z1E66CLJ`, in an Intenso enclosure. The operator approved formatting its
+unmounted partition. It now contains ext4 with label `HOMELAB_MEDIA` and
+UUID `2d046c36-2fa3-4c82-b50e-f76deb1e5294`. The Pi still boots from the
+SD, and the USB partition is unmounted. The SD media tree was 58 MiB at
+preflight.
+
+Pre-migration checks found a clean, never-mounted ext4 filesystem with
+4 KiB blocks, journaling enabled and zero reserved blocks. The link
+negotiated USB SuperSpeed at 5 Gbit/s. SMART attributes were readable
+through the enclosure, but the overall ATA status response was incomplete.
+The drive reported 56,616 power-on hours and zero reallocated, pending or
+offline-uncorrectable sectors. Both extended SMART tests through the current
+enclosure ended with `Aborted by host` at 90% remaining. The first attempt
+had no matching USB reset or disk I/O error in the kernel log. Verify the
+drive with a connection that supports its SMART self-tests before migrating.
+Check the result using
+`smartctl -c -l selftest -d sat` as root against
+`/dev/disk/by-id/ata-ST2000DM001-1CH164_Z1E66CLJ`. The top extended test
+entry must show `Completed without error`.
+At cutover, use `noatime` for the media mount to avoid access-time writes
+during reads. Keep ext4 journaling and the other performance defaults.
+
+1. For the migration window, record the active and boot generations and
+   verify a fresh Access SSH session. Stop Jellyfin and all other writers
+   to `/srv/homelab-media` that are active at the time.
+2. Mount the USB partition by UUID at a separate staging directory. Copy
+   the entire SD media tree in one root `rsync -aHAX --numeric-ids` pass,
+   using trailing slashes on the source and destination. Compare with
+   a checksum dry run using the same options plus `--dry-run --checksum
+   --itemize-changes`. Unmount the staging mount after verification.
+3. Use the `homelab-pi-jellyfin-usb` output for the candidate. It declares the
+   UUID mount at `/srv/homelab-media` and gates Jellyfin and the media-directory
+   initializer on it. Application state stays on the SD. Test that boot and
+   Access SSH work without the USB disk and that the SD media tree receives
+   no writes from these units while the mount is absent.
+4. With explicit deployment approval and a verified rollback path, test the
+   candidate. Confirm the mounted UUID, filesystem identity for downloads
+   and both libraries, hardlink creation and permissions under the actual
+   service users. Verify Jellyfin still finds the libraries. For rollback, stop
+   the writers and unmount the USB before starting the previous configuration
+   against the retained SD tree. Copy back any new data explicitly if needed.
+
 ## Service users and permissions
 
 Shared media and download directories are owned by `root:media` with group
@@ -65,7 +110,7 @@ Nixflix reconciles the service connections from the enabled services:
   download categories under `/srv/homelab-media/downloads/torrent`;
 - Jellyfin libraries `Movies` and `Shows` under
   `/srv/homelab-media/library/{movies,tv}`, including the existing encrypted
-  Jellyfin API key and admin password from `secrets/jellyfin-pilot.json`;
+  Jellyfin API key and admin password from `secrets/jellyfin.json`;
 - Seerr's Jellyfin connection and Radarr/Sonarr links, with its own API key;
 - Recyclarr's default daily 1080p TRaSH baseline for the enabled Arr
   services; Seerr uses the stock `Any` profile until milestone M5 defines
@@ -77,17 +122,17 @@ Nixflix reconciles the service connections from the enabled services:
   API keys, with language profiles left for milestone M5.
 
 The only indexer declared for production is the reviewed Big Buck Bunny
-definition in `tests/indexers/homelab-big-buck-bunny.yml`. It pins the
-Internet Archive item `satplus-big-buck-bunny-2008` for Big Buck Bunny (2008),
-TMDB ID `10378`, and returns no unrelated results. The acquisition fixture
-imports the same definition; no broader source is configured. Add another
-source only after reviewing and authorizing it explicitly.
+definition in `hosts/homelab-pi/indexers/homelab-big-buck-bunny.yml`. It pins
+the Internet Archive item `satplus-big-buck-bunny-2008` for Big Buck Bunny
+(2008), TMDB ID `10378`, and returns no unrelated results. No broader source is
+configured. Add another source only after reviewing and authorizing it
+explicitly.
 
 ## Encrypted credentials
 
 `secrets/media-stack.json` contains the generated credentials for Radarr,
 Sonarr, Prowlarr, Seerr and qBittorrent client authentication, encrypted with
-sops and age to the Pi's existing recipient. `secrets/jellyfin-pilot.json`
+sops and age to the Pi's existing recipient. `secrets/jellyfin.json`
 continues to hold the Jellyfin API key and admin password. As with the other
 manifests, plaintext values never enter Git or the Nix store. Retrieve a
 credential on the Pi as root only when needed; do not paste decrypted values

@@ -51,7 +51,7 @@ native Bazarr together. The fixture declared movie and series directories and
 used placeholder runtime credential paths. Both reverse proxies were disabled
 and the evaluated firewall had empty TCP and UDP allowlists. The host nixpkgs
 pin was used to construct the system. Nixflix kept its upstream input lock.
-The closure was built locally with `nix build --no-link`. The Pi trials below supplied runtime evidence.
+The closure was built locally with `nix build --no-link`. Temporary Pi trials supplied runtime evidence; the production verification is recorded in the [media stack configuration](../media-stack.md#verified-on-pi-2026-12-26).
 
 The main application units declare dedicated service users. Bazarr defaults
 to its own group, so access to media and permission to write subtitles still
@@ -64,69 +64,12 @@ The root helper checks the stored API key and restarts the daemon when needed.
 The pre-start SQL write depends on Jellyfin's internal schema. Recheck first
 boot and restart against that schema when upgrading Jellyfin or Nixflix.
 
-The [temporary Pi test configuration](../nixflix-pi-test.md) supplied the
-runtime evidence below.
-
-## Temporary Pi trial
-
-The ARM64 test generation was built from the Mac and activated with
-`nixos-rebuild test`. A fresh Access SSH session had working sudo. All
-readiness targets became active and systemd reported zero failed units.
-
-- Jellyfin exposed the Movies and Shows libraries at the declared paths.
-- Prowlarr listed Radarr and Sonarr. Both listed qBittorrent as a download
-  client, and Seerr listed one connection to each.
-- Recyclarr's first recorded run exited successfully. Bazarr could create and
-  remove a temporary file in each library as its service user.
-- Available memory was 2.0 GiB with the stack running, down from 3.2 GiB at
-  preflight. Free SD space was 22 GiB, down from 25 GiB. These are point-in-time
-  readings without a playback or download workload.
-- Jellyfin, Radarr, Sonarr and Seerr became ready after restart. The repeat API
-  inspection after restart was not recorded.
-- The previous generation was reactivated. A fresh Access SSH session had
-  working sudo, both system paths pointed to the original generation, and
-  systemd reported zero failed units.
-
-An encrypted archive of the stopped stack, Recyclarr state and runtime test
-credentials was restored into a separate directory on the Pi. Temporary bind
-mounts presented the copies at the original paths. The test generation started
-without failed units. The API checks reproduced both Jellyfin libraries, both
-Prowlarr applications, the qBittorrent clients and both Seerr links. The
-original generation was then reactivated and the three mounts were removed.
-
-
-
-## Authorized-media trial
-
-The temporary Pi stack downloaded the reviewed Blender Foundation test release
-via qBittorrent. The torrent was submitted directly. Seerr submitted the request
-and Radarr created the matching movie. Radarr needed an explicit movie association
-for the downloaded filename. Manual import in copy mode succeeded and preserved
-the download. After a library scan, Jellyfin served the imported MP4 through
-its static video endpoint. Its SHA-256 matched the on-disk file. The trial
-then returned to the original generation. A fresh Access SSH session had
-working sudo and systemd reported zero failed units.
-
-The trial verified the local original stream. Automated indexer selection and
-playback from an enrolled Jellyfin client remain open.
-
-## Bootstrap confinement trial
-
-The next test generation confines the root `jellyfin-api-key.service` helper.
-Its filesystem view is read-only, home directories and infrastructure
-credential paths are inaccessible, and its sockets are limited to AF_UNIX.
-It retains read access to Jellyfin's database and the dedicated runtime test
-key. The helper still has root authority on the systemd socket for its
-restart request. Jellyfin's own pre-start hook writes the key as the Jellyfin
-user. If adopted with encrypted application credentials, the helper's
-credential delivery must continue to keep infrastructure credentials out of
-its filesystem view.
-
-The confined helper passed on the Pi with existing and clean state. With
-existing state it reported that the key was already correct. On clean state
-it requested one restart, the Jellyfin hook injected the key, and the next
-helper run reported the key correct. Jellyfin and Seerr reached their ready
-targets and systemd reported zero failed units in both runs.
+Temporary Pi trials validated ARM64 activation, initial API wiring, isolated
+restore, encrypted credentials, the confined Jellyfin API-key bootstrap helper
+and authorized acquisition. Those temporary outputs and fixtures have been
+retired after production verification; their detailed results remain in Git
+history and the production results are recorded in the
+[media stack configuration](../media-stack.md#verified-on-pi-2026-12-26).
 See [systemd execution environment](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html).
 
 ## References

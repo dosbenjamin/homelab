@@ -89,4 +89,4 @@ Building an `aarch64-linux` image on macOS requires a configured Linux builder (
 
 ## Secrets
 
-Never commit plaintext credentials, private keys or tokens. The Pi configuration uses sops-nix and `secrets/cloudflared-homelab-pi.json` for the shared tunnel, `secrets/jellyfin-pilot.json` for Jellyfin and `secrets/media-stack.json` for the permanent media services. See the [age identity and recovery procedure](docs/installation-and-recovery.md#age-identities-and-recovery).
+Never commit plaintext credentials, private keys or tokens. The Pi configuration uses sops-nix and `secrets/cloudflared-homelab-pi.json` for the shared tunnel, `secrets/jellyfin.json` for Jellyfin and `secrets/media-stack.json` for the permanent media services. See the [age identity and recovery procedure](docs/installation-and-recovery.md#age-identities-and-recovery).

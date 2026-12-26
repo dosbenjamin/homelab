@@ -14,9 +14,9 @@ if ! command -v python3 >/dev/null 2>&1; then
   exit 1
 fi
 
-recipient="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["sops"]["age"][0]["recipient"])' secrets/jellyfin-pilot.json)"
+recipient="$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["sops"]["age"][0]["recipient"])' secrets/jellyfin.json)"
 if [[ "$recipient" != age1* ]]; then
-  echo "unexpected Pi age recipient in secrets/jellyfin-pilot.json" >&2
+  echo "unexpected Pi age recipient in secrets/jellyfin.json" >&2
   exit 1
 fi
 

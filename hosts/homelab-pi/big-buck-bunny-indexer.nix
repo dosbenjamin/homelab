@@ -5,7 +5,7 @@
   ...
 }:
 let
-  definition = ../../tests/indexers/homelab-big-buck-bunny.yml;
+  definition = ./indexers/homelab-big-buck-bunny.yml;
   customDir = "${config.nixflix.prowlarr.dataDir}/Definitions/Custom";
 in
 {

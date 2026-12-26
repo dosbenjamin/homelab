@@ -150,8 +150,8 @@ if the later storage plan calls for it.
 
 The validated orchestration is declared in the
 [permanent media configuration](media-stack.md) (`homelab-pi-media`) and is
-active on the Pi. The [temporary Pi test fixtures](nixflix-pi-test.md) and the
-USB candidate remain separate outputs.
+active on the Pi. The temporary test fixtures have been retired; the USB
+candidate remains a separate output.
 
 The orchestration decision is recorded in [ADR 0002](decisions/0002-media-stack-orchestration.md):
 

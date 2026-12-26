@@ -8,7 +8,7 @@ let
   webAddress = "10.201.0.2";
   webPort = toString config.nixflix.jellyfin.network.internalHttpPort;
   dataRoot = "/srv/homelab-media";
-  secretsFile = ../../secrets/jellyfin-pilot.json;
+  secretsFile = ../../secrets/jellyfin.json;
   inherit (config.sops) secrets;
 in
 {

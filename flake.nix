@@ -69,34 +69,16 @@
         ];
       };
 
-      nixosConfigurations.homelab-pi-nixflix-test = self.nixosConfigurations.homelab-pi.extendModules {
+      nixosConfigurations.homelab-pi-media = self.nixosConfigurations.homelab-pi.extendModules {
         modules = [
           nixflix.nixosModules.default
-          ./hosts/homelab-pi/nixflix-test.nix
+          ./hosts/homelab-pi/jellyfin.nix
+          ./hosts/homelab-pi/media.nix
         ];
       };
-
-      nixosConfigurations.homelab-pi-jellyfin-pilot = self.nixosConfigurations.homelab-pi.extendModules {
-        modules = [
-          nixflix.nixosModules.default
-          ./hosts/homelab-pi/jellyfin-pilot.nix
-        ];
-      };
-
-      nixosConfigurations.homelab-pi-media =
-        self.nixosConfigurations.homelab-pi-jellyfin-pilot.extendModules
-          {
-            modules = [ ./hosts/homelab-pi/media.nix ];
-          };
-
-      nixosConfigurations.homelab-pi-nixflix-acquisition-test =
-        self.nixosConfigurations.homelab-pi-nixflix-test.extendModules
-          {
-            modules = [ ./hosts/homelab-pi/nixflix-acquisition-test.nix ];
-          };
 
       nixosConfigurations.homelab-pi-jellyfin-usb =
-        self.nixosConfigurations.homelab-pi-jellyfin-pilot.extendModules
+        self.nixosConfigurations.homelab-pi-media.extendModules
           {
             modules = [ ./hosts/homelab-pi/jellyfin-usb.nix ];
           };
