@@ -7,10 +7,10 @@ This file is the resumable source of truth for delivery status. Architecture and
 ## Resume here
 
 - Current milestones: M3 — Secrets and private remote access, and M4 — Declarative media stack.
-- Current task: validate the Jellyfin SD pilot and sops-nix decryption on the Pi. See the [pilot procedure](docs/nixflix-pi-test.md#sd-pilot-with-encrypted-credentials).
-- Blockers: the pilot still needs a first boot, authenticated API check and private web trial. The scoped indexer and USB 3 HDD migration remain open.
-- Next action: build from the enrolled Mac, activate temporarily and check Jellyfin authentication, libraries and the loopback binding.
-- Last validation: the encrypted Jellyfin pilot built on ARM64 and passed repository checks. The Pi tested the confined helper on existing and clean state in the previous generation and returned to the baseline.
+- Current task: prepare the first private Jellyfin route through the dedicated web tunnel. See [ADR 0004](docs/decisions/0004-private-remote-access.md).
+- Blockers: verify Gateway proxy and resolver settings for the enrolled Mac before adding a route. The scoped indexer and USB 3 HDD migration remain open.
+- Next action: check connector health, Gateway TCP proxy and WARP DNS and split-tunnel settings, then select and test the exact private Jellyfin destination.
+- Last validation: the Jellyfin SD pilot decrypted both sops secrets on the Pi. The API key returned both libraries at the declared paths, the admin password authenticated, and TCP 8096 listened only on loopback. No units failed.
 
 ## Milestones
 
@@ -113,7 +113,8 @@ Outcome: Jellyfin, Radarr, Sonarr, Prowlarr, Seerr, Bazarr, Recyclarr and an aut
 - [x] Verify the confined Jellyfin bootstrap helper on the Pi with existing and clean state
 - [x] Adopt the pinned Nixflix revision with native Bazarr and record the confinement decision in ADR 0002
 - [x] Define the SD pilot storage layout and the migration boundary for the USB 3 HDD
-- [ ] Apply the storage paths and verify service users, groups and permissions
+- [ ] Apply the storage paths and verify service users, groups and permissions across the full stack
+- [x] Activate the temporary Jellyfin SD pilot and verify encrypted credentials, library paths and loopback listening
 - [ ] Measure the workload and declare any needed storage mounts, swap or tuning
 - [ ] Configure Jellyfin libraries, Arr connections, Seerr, download client and indexes from declarative configuration
 - [ ] Configure Recyclarr/TRaSH baseline and Bazarr integration

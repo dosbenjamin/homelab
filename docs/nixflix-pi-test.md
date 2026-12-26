@@ -96,6 +96,11 @@ loopback listener before preparing a private web route. Use the recorded
 baseline system path for rollback. Keep the pilot password on the trusted
 client and avoid copying either decrypted value into logs or chat.
 
+The Pi pilot authenticated the admin password and used the API key to list
+Movies and Shows at their declared paths. The actual TCP listener was
+`127.0.0.1:8096`. The next check is the dedicated web tunnel route described
+in [ADR 0004](decisions/0004-private-remote-access.md).
+
 ## Authorized-media workflow
 
 Select one film with an authorized source that can be restricted to the test
