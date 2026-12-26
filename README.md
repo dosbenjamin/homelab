@@ -82,6 +82,7 @@ Building an `aarch64-linux` image on macOS requires a configured Linux builder (
 
 - [Architecture](docs/architecture.md)
 - [Media stack configuration](docs/media-stack.md)
+- [Language profiles for VOSTFR and VF requests](docs/decisions/0008-language-profiles.md)
 - [Installation and recovery](docs/installation-and-recovery.md)
 - [Architecture decision records](docs/decisions)
 - [Roadmap](ROADMAP.md)

@@ -165,7 +165,7 @@ The orchestration decision is recorded in [ADR 0002](decisions/0002-media-stack-
 - native modules for gaps such as Bazarr, plus a small repository-owned reconciliation layer only if a capability is missing;
 - do not use Nixarr or mix it with Nixflix.
 
-Per-request language selection (VF, VOSTFR, MULTI, with VFF/VFQ distinguished) is not provided reliably by stock Seerr. The design must combine Radarr/Sonarr custom formats and profiles, language-aware acquisition, Bazarr subtitle profiles and a request mechanism that can carry the language choice. That design belongs to milestone M5 and must not be assumed solved by installation alone.
+Per-request language selection (VF, VOSTFR, MULTI, with VFF/VFQ distinguished) is not provided reliably by stock Seerr. The design combines Radarr/Sonarr custom formats and profiles, language-aware acquisition, Bazarr subtitle profiles and a request mechanism that can carry the language choice. M5 implements two 1080p profiles, `VOSTFR 1080p` (Seerr default) and `VF 1080p` (VFF/VF2 preferred over VFQ), via TRaSH French guide definitions; see [ADR 0008](decisions/0008-language-profiles.md). MULTi.VO, 4K and duplicate Seerr server entries are out of scope for now.
 
 ## AI media assistant
 

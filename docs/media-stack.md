@@ -113,12 +113,13 @@ Nixflix reconciles the service connections from the enabled services:
   `/srv/homelab-media/library/{movies,tv}`, including the existing encrypted
   Jellyfin API key and admin password from `secrets/jellyfin.json`;
 - Seerr's Jellyfin connection and Radarr/Sonarr links, with its own API key;
-- Recyclarr's default daily 1080p TRaSH baseline for the enabled Arr
-  services; Seerr uses the stock `Any` profile until milestone M5 defines
-  language- and quality-aware profiles. The Recyclarr `sqp-streaming`
-  `WEBDL-1080p` minimum size is set to 0 so the 59.9 MB authorized Big Buck
-  Bunny sample can pass size validation; the other TRaSH size rules remain
-  unchanged;
+- Recyclarr syncs the French TRaSH profiles `VOSTFR 1080p` and `VF 1080p` for
+  Radarr and Sonarr, with VFF and VF2 scored at 101 in `VF 1080p` and VFQ left
+  at 0 as fallback; see [ADR 0008](decisions/0008-language-profiles.md). Seerr
+  uses `VOSTFR 1080p` as the default profile on both servers and `VF 1080p` is
+  selectable per request through Advanced Options. The profile
+  [quality definitions](#language-profiles-2026-12-26) use the TRaSH `movie`
+  and `series` sizes; the M4 sample-size override is gone;
 - native Bazarr connected to Radarr and Sonarr over loopback with the same
   API keys, with language profiles left for milestone M5.
 
@@ -154,6 +155,31 @@ targets were active with no failed units.
   memory use was about 2.0 GiB of 3.7 GiB with roughly 1.7 GiB available and no
   swap; the FlareSolverr and Chromium processes accounted for about 440 MB RSS.
   EZTV requests take longer because they traverse the headless browser.
+
+### Language profiles verification (2026-12-26)
+
+`homelab-pi-media` was deployed as generation 18
+(`/nix/store/70gy7cgxrmgikybjc9n01hvcvy3y185i-nixos-system-homelab-pi-26.11.20261223.a70507a`)
+while generation 13 remained booted. During the first activation the Seerr
+Radarr/Sonarr integration services ran before Recyclarr finished creating the
+new profiles and failed; restarting those two oneshot services after the
+profiles existed succeeded, and a follow-up switch completed cleanly.
+
+- Recyclarr created `VOSTFR 1080p` and `VF 1080p` in both Radarr and Sonarr and
+  synced the French TRaSH custom formats. Radarr's `VOSTFR 1080p` uses language
+  `Original` with `VOSTFR` at 1000 and `Language: Not Original` at -10000;
+  `VF 1080p` uses language `French` with VFF and VF2 at 101,
+  `Language: Original + French` at 500 and `Language: Not French` at -10000.
+  Sonarr matches without the Radarr language field. Both profiles allow the
+  1080p Bluray/WEB quality group and use the TRaSH quality definitions
+  (`movie` for Radarr, `series` for Sonarr).
+- Seerr's Radarr and Sonarr servers point at `VOSTFR 1080p` (profile ID 8) as
+  their default; `VF 1080p` remains available through the per-request
+  Advanced Options.
+- The previous profiles (`Any`, `SD`, `HD-720p`, `HD-1080p`, `Ultra-HD`,
+  `HD - 720p/1080p`, `[SQP] SQP-1 (1080p)` in Radarr and
+  `WEB-1080p (Alternative)` in Sonarr) remain present but are not Seerr
+  defaults. No 4K, MULTi.VO or duplicate Seerr server entries were added.
 
 ## Jellyfin theme (Abyss)
 

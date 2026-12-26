@@ -126,16 +126,14 @@ in
       radarr.Radarr = {
         apiKey._secret = secretPath "media-radarr-api";
         activeDirectory = builtins.head config.nixflix.radarr.mediaDirs;
-        # M5 replaces this permissive baseline with language-aware profiles.
-        activeProfileName = "Any";
+        activeProfileName = "VOSTFR 1080p";
         isDefault = true;
       };
       sonarr.Sonarr = {
         apiKey._secret = secretPath "media-sonarr-api";
         activeDirectory = builtins.head config.nixflix.sonarr.mediaDirs;
         activeAnimeDirectory = builtins.head config.nixflix.sonarr.mediaDirs;
-        # M5 replaces this permissive baseline with language-aware profiles.
-        activeProfileName = "Any";
+        activeProfileName = "VOSTFR 1080p";
         isDefault = true;
       };
     };
@@ -147,14 +145,67 @@ in
     };
     recyclarr = {
       enable = true;
-      # The reviewed Big Buck Bunny sample is 59.9 MB; allow it without
-      # relaxing the other TRaSH quality size rules.
-      config.radarr.radarr.quality_definition.qualities = [
-        {
-          name = "WEBDL-1080p";
-          min = 0;
-        }
-      ];
+      config = {
+        # French TRaSH quality profiles: VOSTFR is the Seerr default and VF is
+        # the alternative. VFF/VF2 score above VFQ for VF requests.
+        radarr.radarr = {
+          quality_definition.type = "movie";
+          quality_profiles = lib.mkForce [
+            {
+              trash_id = "1addc08c4232bc2617684d517df15f75"; # [French VOSTFR] HD Bluray + WEB
+              name = "VOSTFR 1080p";
+              reset_unmatched_scores.enabled = true;
+            }
+            {
+              trash_id = "500ecc23572575511fd81893777d1e06"; # [French MULTi.VF] HD Bluray + WEB
+              name = "VF 1080p";
+              reset_unmatched_scores.enabled = true;
+            }
+          ];
+          custom_formats = [
+            {
+              trash_ids = [
+                "404c08fd0bd67f39b4d8e5709319094e" # VFF
+                "29b5f7b1a5f20f64228786c3ab1bdc7d" # VF2
+              ];
+              assign_scores_to = [
+                {
+                  name = "VF 1080p";
+                  score = 101;
+                }
+              ];
+            }
+          ];
+        };
+        sonarr.sonarr = {
+          quality_profiles = lib.mkForce [
+            {
+              trash_id = "b34c968f58433a38e0e690d42a1dc37e"; # [French VOSTFR] HD Bluray + WEB (1080p)
+              name = "VOSTFR 1080p";
+              reset_unmatched_scores.enabled = true;
+            }
+            {
+              trash_id = "58e8dc75731040612dd6f4ac0676bfd7"; # [French MULTi.VF] HD Bluray + WEB (1080p)
+              name = "VF 1080p";
+              reset_unmatched_scores.enabled = true;
+            }
+          ];
+          custom_formats = [
+            {
+              trash_ids = [
+                "2c29a39a4fdfd6d258799bc4c09731b9" # VFF
+                "34789ec3caa819f087e23bbf9999daf7" # VF2
+              ];
+              assign_scores_to = [
+                {
+                  name = "VF 1080p";
+                  score = 101;
+                }
+              ];
+            }
+          ];
+        };
+      };
     };
     torrentClients.qbittorrent = {
       enable = true;
