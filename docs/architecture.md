@@ -45,7 +45,7 @@ Rules for reusable modules:
 
 ### Current base module
 
-`modules/base` only configures Nix daemon hygiene: Flakes, store optimisation, bounded garbage collection and wheel-group Nix daemon trust so Mac administrators can copy closures for remote deployment. `tests/base-eval.nix` is an evaluation-only fixture, not a deployable host. Boot, storage, networking, SSH, users and temporary provisioning access for `homelab-pi` live in `hosts/homelab-pi`; they move into reusable modules only when a second host has the same need. The Pi configuration uses sops-nix for the shared tunnel credential.
+`modules/base` only configures Nix daemon hygiene: Flakes, store optimisation, bounded garbage collection and wheel-group Nix daemon trust so Mac administrators can copy closures for remote deployment. `tests/base-eval.nix` is an evaluation-only fixture, not a deployable host. Boot, storage, networking, SSH, users and temporary provisioning access for `homelab-pi` live in `hosts/homelab-pi`; they move into reusable modules only when a second host has the same need. The Pi configuration uses sops-nix for the shared tunnel and media service credentials.
 
 ## NixOS and dependency management
 
@@ -148,7 +148,10 @@ if the later storage plan calls for it.
 
 ## Media stack
 
-Media services are pending runtime validation using the [temporary Pi test configuration](nixflix-pi-test.md).
+The validated orchestration is declared in the
+[permanent media configuration](media-stack.md) (`homelab-pi-media`) and
+awaits an approved deployment. The [temporary Pi test fixtures](nixflix-pi-test.md)
+remain separate outputs until that deployment and its verification succeed.
 
 The orchestration decision is recorded in [ADR 0002](decisions/0002-media-stack-orchestration.md):
 

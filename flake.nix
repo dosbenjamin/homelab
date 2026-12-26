@@ -83,6 +83,12 @@
         ];
       };
 
+      nixosConfigurations.homelab-pi-media =
+        self.nixosConfigurations.homelab-pi-jellyfin-pilot.extendModules
+          {
+            modules = [ ./hosts/homelab-pi/media.nix ];
+          };
+
       nixosConfigurations.homelab-pi-nixflix-acquisition-test =
         self.nixosConfigurations.homelab-pi-nixflix-test.extendModules
           {

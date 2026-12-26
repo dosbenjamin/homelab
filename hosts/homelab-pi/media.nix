@@ -1,0 +1,173 @@
+{
+  config,
+  lib,
+  ...
+}:
+let
+  inherit (config.nixflix) mediaDir stateDir;
+  inherit (config.nixflix.globals.libraryOwner) user group;
+  secretsFile = ../../secrets/media-stack.json;
+  secretPath = name: config.sops.secrets.${name}.path;
+in
+{
+  sops.secrets = {
+    media-radarr-api = {
+      sopsFile = secretsFile;
+      key = "radarr-api-key";
+      restartUnits = [
+        "radarr.service"
+        "radarr-setup.service"
+        "bazarr.service"
+      ];
+    };
+    media-radarr-password = {
+      sopsFile = secretsFile;
+      key = "radarr-password";
+      restartUnits = [
+        "radarr.service"
+        "radarr-setup.service"
+      ];
+    };
+    media-sonarr-api = {
+      sopsFile = secretsFile;
+      key = "sonarr-api-key";
+      restartUnits = [
+        "sonarr.service"
+        "sonarr-setup.service"
+        "bazarr.service"
+      ];
+    };
+    media-sonarr-password = {
+      sopsFile = secretsFile;
+      key = "sonarr-password";
+      restartUnits = [
+        "sonarr.service"
+        "sonarr-setup.service"
+      ];
+    };
+    media-prowlarr-api = {
+      sopsFile = secretsFile;
+      key = "prowlarr-api-key";
+      restartUnits = [
+        "prowlarr.service"
+        "prowlarr-setup.service"
+      ];
+    };
+    media-prowlarr-password = {
+      sopsFile = secretsFile;
+      key = "prowlarr-password";
+      restartUnits = [
+        "prowlarr.service"
+        "prowlarr-setup.service"
+      ];
+    };
+    media-seerr-api = {
+      sopsFile = secretsFile;
+      key = "seerr-api-key";
+      restartUnits = [
+        "seerr-env.service"
+        "seerr.service"
+        "seerr-setup.service"
+      ];
+    };
+    media-qbittorrent-password = {
+      sopsFile = secretsFile;
+      key = "qbittorrent-password";
+      restartUnits = [
+        "radarr-downloadclients.service"
+        "sonarr-downloadclients.service"
+        "prowlarr-downloadclients.service"
+      ];
+    };
+  };
+
+  nixflix = {
+    radarr = {
+      enable = true;
+      config = {
+        apiKey._secret = secretPath "media-radarr-api";
+        hostConfig = {
+          username = "admin";
+          password._secret = secretPath "media-radarr-password";
+        };
+      };
+    };
+    sonarr = {
+      enable = true;
+      config = {
+        apiKey._secret = secretPath "media-sonarr-api";
+        hostConfig = {
+          username = "admin";
+          password._secret = secretPath "media-sonarr-password";
+        };
+      };
+    };
+    prowlarr = {
+      enable = true;
+      config = {
+        apiKey._secret = secretPath "media-prowlarr-api";
+        hostConfig = {
+          username = "admin";
+          password._secret = secretPath "media-prowlarr-password";
+        };
+      };
+    };
+    seerr = {
+      enable = true;
+      apiKey._secret = secretPath "media-seerr-api";
+    };
+    # The pilot and the Nixflix Arr defaults both declare these library paths;
+    # replace the merged list so Jellyfin receives one path per library.
+    jellyfin.libraries = {
+      Movies.paths = lib.mkForce [ "${mediaDir}/movies" ];
+      Shows.paths = lib.mkForce [ "${mediaDir}/tv" ];
+    };
+    recyclarr.enable = true;
+    torrentClients.qbittorrent = {
+      enable = true;
+      password._secret = secretPath "media-qbittorrent-password";
+      serverConfig.Preferences.WebUI = {
+        Address = "127.0.0.1";
+        # qBittorrent is loopback-only; Arr clients connect from localhost.
+        LocalHostAuth = false;
+      };
+    };
+  };
+
+  services.qbittorrent.profileDir = "${stateDir}/qbittorrent";
+  services.bazarr = {
+    enable = true;
+    dataDir = "${stateDir}/bazarr";
+    openFirewall = false;
+    settings = {
+      general = {
+        ip = "127.0.0.1";
+        use_radarr = true;
+        use_sonarr = true;
+      };
+      radarr = {
+        ip = "127.0.0.1";
+        port = config.nixflix.radarr.config.hostConfig.port;
+        apikey._secret = secretPath "media-radarr-api";
+      };
+      sonarr = {
+        ip = "127.0.0.1";
+        port = config.nixflix.sonarr.config.hostConfig.port;
+        apikey._secret = secretPath "media-sonarr-api";
+      };
+    };
+  };
+  users.users.bazarr.extraGroups = [ group ];
+
+  # Keep the physical library roots non-empty so Jellyfin persists them and
+  # Radarr's update notifications can trigger a library refresh.
+  systemd.tmpfiles.settings."20-nixflix-library-placeholders" =
+    lib.genAttrs [ "${mediaDir}/movies/.ignore" "${mediaDir}/tv/.ignore" ]
+      (_: {
+        f = {
+          mode = "0644";
+          inherit user group;
+          argument = ".ignore";
+        };
+      });
+}

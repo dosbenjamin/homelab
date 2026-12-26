@@ -14,7 +14,9 @@ address with a dedicated key. See the [installation and recovery procedure](docs
 
 The Pi's encrypted tunnel credential is managed with sops-nix. The
 `Homelab Pi` tunnel carries the SSH infrastructure target and the Jellyfin
-pilot route. Jellyfin playback was verified over WARP.
+pilot route. Jellyfin playback was verified over WARP. The validated media
+acquisition path is declared for the permanent stack in
+[`homelab-pi-media`](docs/media-stack.md) and awaits an approved deployment.
 See the [roadmap](ROADMAP.md).
 
 ## Direction
@@ -78,6 +80,7 @@ Building an `aarch64-linux` image on macOS requires a configured Linux builder (
 ## Documentation
 
 - [Architecture](docs/architecture.md)
+- [Media stack configuration](docs/media-stack.md)
 - [Installation and recovery](docs/installation-and-recovery.md)
 - [Architecture decision records](docs/decisions)
 - [Roadmap](ROADMAP.md)
@@ -85,4 +88,4 @@ Building an `aarch64-linux` image on macOS requires a configured Linux builder (
 
 ## Secrets
 
-Never commit plaintext credentials, private keys or tokens. The Pi configuration uses sops-nix and `secrets/cloudflared-homelab-pi.json` for the shared tunnel. See the [age identity and recovery procedure](docs/installation-and-recovery.md#age-identities-and-recovery).
+Never commit plaintext credentials, private keys or tokens. The Pi configuration uses sops-nix and `secrets/cloudflared-homelab-pi.json` for the shared tunnel, `secrets/jellyfin-pilot.json` for Jellyfin and `secrets/media-stack.json` for the permanent media services. See the [age identity and recovery procedure](docs/installation-and-recovery.md#age-identities-and-recovery).

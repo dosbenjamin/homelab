@@ -7,10 +7,10 @@ This file is the resumable source of truth for delivery status. Architecture and
 ## Resume here
 
 - Current milestones: M3 — Secrets and private remote access, and M4 — Declarative media stack.
-- Current task: carry the validated Nixflix acquisition path into the declarative media configuration. See the [acquisition trial](docs/nixflix-pi-test.md#pi-acquisition-trial-results) and [ADR 0004](docs/decisions/0004-private-remote-access.md).
-- Blockers: physical recovery still needs a live check. Neither extended SMART test completed through the current USB enclosure.
-- Next action: arrange the physical recovery test, verify an extended SMART test with a connection that supports it before USB migration, and continue M4 with storage paths and service permissions, workload measurement, and declarative Arr, Seerr, Recyclarr and Bazarr configuration.
-- Last validation: `./scripts/validate.sh` passed on macOS (flake checks; Linux-only checks skipped), including evaluation of the rebuilt acquisition fixture; the aarch64-linux formatting check passed on the Linux builder. The live trial verified automatic Seerr-to-Jellyfin discovery and an in-place restart, then restored the previous baseline and verified fresh Access SSH, sudo and no failed units.
+- Current task: the permanent [media stack configuration](docs/media-stack.md) is declared in `homelab-pi-media` and awaits an approved deployment. It carries the validated acquisition path into encrypted production credentials, shared storage paths, loopback service wiring and Bazarr connections. See the [acquisition trial](docs/nixflix-pi-test.md#pi-acquisition-trial-results) and [ADR 0004](docs/decisions/0004-private-remote-access.md).
+- Blockers: physical recovery still needs a live check. Neither extended SMART test completed through the current USB enclosure. No deployment approval has been given for `homelab-pi-media`.
+- Next action: arrange the physical recovery test, verify an extended SMART test with a connection that supports it before USB migration, then with explicit approval deploy and verify `homelab-pi-media`: full-stack permissions, declarative connections, Recyclarr/Bazarr sync, workload measurement and the production authorized indexer scope.
+- Last validation: `./scripts/validate.sh` passed on macOS (flake checks; Linux-only checks skipped), including evaluation of `homelab-pi-media` and the rebuilt acquisition fixture; the aarch64-linux formatting check passed on the Linux builder and the `homelab-pi-media` AArch64 closure built locally. The configuration was not activated. The live acquisition trial verified automatic Seerr-to-Jellyfin discovery and an in-place restart, then restored the previous baseline and verified fresh Access SSH, sudo and no failed units.
 - Storage preflight: ext4 reports clean and never mounted, the USB link negotiated 5 Gbit/s, and SMART showed no reallocated, pending or uncorrectable sectors. The drive reported 56,616 power-on hours. See the [migration procedure](docs/nixflix-pi-test.md#usb-media-migration) for the extended test and mount settings.
 - USB candidate validation: the flake evaluated and the ARM64 closure, formatting checks and base-module check built successfully. The USB closure also rebuilt with the renamed connector and has not been activated on the Pi.
 - Playback validation: the operator reported smooth playback of Big Buck Bunny from the enrolled client, and Jellyfin reported `DirectPlay` for the live session.
@@ -19,6 +19,7 @@ This file is the resumable source of truth for delivery status. Architecture and
 - Tunnel naming: the candidate uses `cloudflared-homelab-pi` for the shared connector and its encrypted token. The rename awaits deployment.
 - USB cutover preflight: both extended SMART tests were aborted by the host at 90% remaining. The disk stays unmounted. The Pi still has 22 GiB free on the SD, the media tree is 58 MiB, and `rsync` is available.
 - Acquisition fixture: on 2026-12-26 the fresh fixture seeded `.ignore` placeholders, Prowlarr returned the approved item and zero unrelated results, Seerr triggered the automatic grab, download and hardlink import, and Jellyfin auto-discovered the movie 61 s after import with a matching stream hash. Wiring and single records survived an in-place restart. The previous baseline was restored and the fresh state retained. See the [trial results](docs/nixflix-pi-test.md#pi-acquisition-trial-results).
+- Permanent media output: `homelab-pi-media` extends the SD Jellyfin pilot with the full Nixflix stack, native Bazarr, encrypted service credentials in `secrets/media-stack.json`, shared storage permissions, loopback-only interfaces, Recyclarr's default 1080p baseline and Bazarr's Radarr/Sonarr connections. Jellyfin library paths are deduplicated and the production output declares no indexers; only reviewed sources may be added. See the [media stack configuration](docs/media-stack.md). It is evaluated and built but not deployed.
 
 ## Milestones
 
@@ -130,7 +131,7 @@ Outcome: Jellyfin, Radarr, Sonarr, Prowlarr, Seerr, Bazarr, Recyclarr and an aut
 - [x] Declare the candidate USB mount and gate Jellyfin and media directory initialization on it
 - [ ] Measure the workload and declare any needed storage mounts, swap or tuning
 - [ ] Configure Jellyfin libraries, Arr connections, Seerr, download client and indexes from declarative configuration
-- [ ] Configure Recyclarr/TRaSH baseline and Bazarr integration
+- [x] Configure Recyclarr/TRaSH baseline and Bazarr integration (declarative configuration evaluated; live sync verification pending deployment)
 - [ ] Verify backups cover state and configuration; document operational procedures
 
 Done when: a rebuild preserves state, a request can flow to an authorized source and authorized media appears in Jellyfin without manual UI wiring.
