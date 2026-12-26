@@ -151,7 +151,11 @@ if the later storage plan calls for it.
 The validated orchestration is declared in the
 [permanent media configuration](media-stack.md) (`homelab-pi-media`) and is
 active on the Pi. The temporary test fixtures have been retired; the USB
-candidate remains a separate output.
+candidate remains a separate output. The Jellyfin web client additionally uses
+the declaratively packaged Abyss theme and Spotlight add-on; see
+[ADR 0007](decisions/0007-jellyfin-abyss-theme.md) and the
+[theme configuration](media-stack.md#jellyfin-theme-abyss). Its activation on
+the Pi is pending approval.
 
 The orchestration decision is recorded in [ADR 0002](decisions/0002-media-stack-orchestration.md):
 

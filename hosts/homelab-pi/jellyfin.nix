@@ -12,6 +12,8 @@ let
   inherit (config.sops) secrets;
 in
 {
+  imports = [ ./jellyfin-abyss.nix ];
+
   config = lib.mkMerge [
     {
       sops.secrets = {

@@ -128,6 +128,41 @@ the Internet Archive item `satplus-big-buck-bunny-2008` for Big Buck Bunny
 configured. Add another source only after reviewing and authorizing it
 explicitly.
 
+## Jellyfin theme (Abyss)
+
+Jellyfin's web client uses the pinned [Abyss theme](https://github.com/AumGupta/abyss-jellyfin),
+configured in `hosts/homelab-pi/jellyfin-abyss.nix`; see
+[ADR 0007](decisions/0007-jellyfin-abyss-theme.md). The upstream shell
+installer is not used.
+
+- Theme source is pinned to commit
+  `bd6362a08a4a67c07cee1c2de91764549fc12d28` (post-`v1.2.3`, containing
+  Jellyfin 12 fixes), fetched with `fetchFromGitHub`.
+- `jellyfin-web-abyss` copies the nixpkgs web client, adds `abyss/abyss.css`
+  and the Spotlight files under `ui/`, and injects the Spotlight loader script
+  before `</body>` in `index.html`. A `jellyfin-abyss` wrapper reuses the
+  cached Jellyfin server and changes only the launcher's `--webdir` path.
+- Nixflix branding sets Custom CSS to
+  `@import url('/web/abyss/abyss.css');` (with the base URL prefix when one is
+  configured).
+- `jellyfin-abyss-preferences.service` reconciles the `admin` display
+  preferences for the `emby` client through the API using the existing
+  encrypted API key credential. It is a oneshot before `jellyfin-ready.target`
+  and is idempotent. It sets dark client/dashboard themes, the home order
+  Continue Watching, Next Up, My Media, Recently Added, and backdrops on.
+
+Upstream tests Jellyfin 12.1.x and 10.11.x; nixpkgs pins 12.4, so browser
+verification remains required after deployment. The theme and Spotlight are
+web-client features; the desktop/TV clients are not targeted. Browsers still
+fetch Google Sans, Material Icons and Spotlight's update check from external
+providers. After activation, hard-refresh the browser to clear cached CSS and
+scripts. A Jellyfin web layout change may require updating the pinned theme or
+the injection; the build fails loudly if `</body>` is no longer present.
+
+The packages evaluate and build for `aarch64-linux` through the Linux builder.
+The configuration is not active on the Pi until it is built and deployed with
+explicit approval.
+
 ## Encrypted credentials
 
 `secrets/media-stack.json` contains the generated credentials for Radarr,
