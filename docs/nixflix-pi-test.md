@@ -74,6 +74,13 @@ As an openly licensed candidate, the Blender Foundation publishes
 can test import and playback. The full automated request test also needs a
 verified compatible indexer for the authorized release.
 
+Prowlarr provides an [Internet Archive indexer](https://github.com/Prowlarr/Indexers/blob/master/definitions/v11/internetarchive.yml).
+The [candidate item](https://archive.org/details/satplus-big-buck-bunny-2008)
+declares the same CC BY 3.0 license and lists an H.264 MP4 and an Archive
+torrent. The upstream indexer searches the general archive without a license
+filter. Restrict a test adapter to the reviewed item before enabling
+automatic grabs. Runtime availability and matching by Radarr are pending.
+
 Use the temporary configuration for the workflow. Record the Seerr request,
 its Radarr entry, the Prowlarr search result, qBittorrent completion, Radarr
 import and Jellyfin playback. Check the Jellyfin session for direct play.
