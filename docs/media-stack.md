@@ -122,12 +122,38 @@ Nixflix reconciles the service connections from the enabled services:
 - native Bazarr connected to Radarr and Sonarr over loopback with the same
   API keys, with language profiles left for milestone M5.
 
-The only indexer declared for production is the reviewed Big Buck Bunny
-definition in `hosts/homelab-pi/indexers/homelab-big-buck-bunny.yml`. It pins
-the Internet Archive item `satplus-big-buck-bunny-2008` for Big Buck Bunny
-(2008), TMDB ID `10378`, and returns no unrelated results. No broader source is
-configured. Add another source only after reviewing and authorizing it
-explicitly.
+The production indexers are the operator-authorized public and free sources in
+`hosts/homelab-pi/public-indexers.nix`: `YTS`, `Torrent9`, `The Pirate Bay`,
+`LimeTorrents` and `EZTV`. They need no accounts, API keys or tracker
+credentials. `EZTV` is tagged `flaresolverr` and reconciled with the local
+FlareSolverr proxy because Cloudflare blocks direct requests. `1337x` is
+deliberately absent: the Pi's DNS resolves the definition's base URLs to a
+national block page with a mismatched TLS certificate. Add another source only
+after reviewing and authorizing it explicitly.
+
+### Public indexers verification (2026-12-26)
+
+`homelab-pi-media` was deployed as generation 17
+(`/nix/store/z7n5pivwd6skakry6wcj5awxss4plkds-nixos-system-homelab-pi-26.11.20261223.a70507a`)
+while generation 13 remained booted. `prowlarr-indexers.service`,
+`prowlarr-indexer-proxies.service`, `flaresolverr.service` and all readiness
+targets were active with no failed units.
+
+- Prowlarr's `testall` reported all five indexers valid: YTS, Torrent9, The
+  Pirate Bay, LimeTorrents and EZTV. EZTV's tag routes it through the
+  FlareSolverr proxy on `127.0.0.1:8191`; the other indexers are untagged and
+  sync to the untagged Radarr and Sonarr applications.
+- Radarr contains `YTS`, `Torrent9` and `The Pirate Bay`; Sonarr contains
+  `EZTV`, `LimeTorrents`, `Torrent9` and `The Pirate Bay`, all synced from
+  Prowlarr with RSS, automatic and interactive search enabled.
+- The M4 `Homelab Big Buck Bunny` test indexer and its custom definition were
+  retired from `hosts/`, Prowlarr, Radarr and Sonarr, and the stale definition
+  file was removed from the Pi. The existing Big Buck Bunny library item stays
+  in Jellyfin.
+- FlareSolverr runs headless Chromium on the Pi. With the full stack running,
+  memory use was about 2.0 GiB of 3.7 GiB with roughly 1.7 GiB available and no
+  swap; the FlareSolverr and Chromium processes accounted for about 440 MB RSS.
+  EZTV requests take longer because they traverse the headless browser.
 
 ## Jellyfin theme (Abyss)
 

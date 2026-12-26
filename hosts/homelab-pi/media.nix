@@ -13,7 +13,7 @@ let
   seerrPort = toString config.nixflix.seerr.port;
 in
 {
-  imports = [ ./big-buck-bunny-indexer.nix ];
+  imports = [ ./public-indexers.nix ];
 
   sops.secrets = {
     media-radarr-api = {
