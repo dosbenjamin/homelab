@@ -8,8 +8,8 @@ This file is the resumable source of truth for delivery status. Architecture and
 
 - Current milestones: M3 — Secrets and private remote access, and M4 — Declarative media stack.
 - Current task: close the remaining Nixflix adoption checks after the temporary Pi trial. See [ADR 0002](docs/decisions/0002-media-stack-orchestration.md#temporary-pi-trial).
-- Blockers: the authorized-media workflow and Jellyfin bootstrap privilege review remain open. M3 web routes and Jellyfin throughput require a running application.
-- Next action: verify an authorized-media request and playback, review Jellyfin bootstrap privileges, then record the Nixflix decision.
+- Blockers: the automated test needs a verified authorized release and compatible indexer. The Jellyfin bootstrap design still needs an adoption decision. M3 web routes and Jellyfin throughput require a running application.
+- Next action: select the authorized test source, then verify the [request-to-playback workflow](docs/nixflix-pi-test.md#authorized-media-workflow) and record the Nixflix decision.
 - Last validation: the Pi trial confirmed initial API wiring, Recyclarr sync, Bazarr write access, service readiness after restart and return to the original Access-only generation. The restored copy reproduced the tested API wiring and was unmounted after returning to the baseline. Repository validation passed on ARM64.
 
 ## Milestones

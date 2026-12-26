@@ -57,8 +57,10 @@ need testing. The
 [Jellyfin API-key bootstrap](https://github.com/kiriwalawren/nixflix/blob/0806252ef6240012edcdbbe673993e6810b6e607/modules/jellyfin/apiKeyService.nix)
 includes a root oneshot that checks the SQLite database and restarts Jellyfin
 when the key needs to be injected. Jellyfin's pre-start hook writes the key
-directly to SQLite. Review the privilege and database-schema dependency before
-adopting the module.
+directly to SQLite. The pinned service definitions keep the web daemon under the Jellyfin user.
+The root helper checks the stored API key and restarts the daemon when needed.
+The pre-start SQL write depends on Jellyfin's internal schema. The adoption
+decision must explicitly accept this bootstrap design or require an alternative.
 
 The [temporary Pi test configuration](../nixflix-pi-test.md) supplied the
 runtime evidence below.

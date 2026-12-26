@@ -63,3 +63,18 @@ verify a fresh Access SSH session. If SSH is unavailable, physical reboot
 loads the boot profile. Temporary activation can write persistent state,
 primarily under `/var/lib/homelab-nixflix-test`. Recyclarr also uses its native
 state directory under `/var/lib/recyclarr`. Retain state for diagnosis.
+
+## Authorized-media workflow
+
+Select one film with an authorized source that can be restricted to the test
+release. Record its metadata identity and source before enabling any indexer.
+As an openly licensed candidate, the Blender Foundation publishes
+[Big Buck Bunny under CC BY 3.0](https://peach.blender.org/about/) and provides
+[official downloads](https://peach.blender.org/download/). A downloaded file
+can test import and playback. The full automated request test also needs a
+verified compatible indexer for the authorized release.
+
+Use the temporary configuration for the workflow. Record the Seerr request,
+its Radarr entry, the Prowlarr search result, qBittorrent completion, Radarr
+import and Jellyfin playback. Check the Jellyfin session for direct play.
+Keep the network access model described in [ADR 0004](decisions/0004-private-remote-access.md).
