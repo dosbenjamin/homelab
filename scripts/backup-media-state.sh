@@ -22,7 +22,7 @@ fi
 
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
 commit="$(git rev-parse --short HEAD)"
-output="${1:-$repo_root/homelab-media-state-${stamp}-${commit}.tar.age}"
+output="${1:-$HOME/homelab-media-state-${stamp}-${commit}.tar.age}"
 if [[ -e "$output" ]]; then
   echo "refusing to overwrite existing backup: $output" >&2
   exit 1
@@ -30,7 +30,7 @@ fi
 
 services=(bazarr recyclarr qbittorrent seerr prowlarr sonarr radarr jellyfin)
 stop_cmd="sudo -n systemctl stop ${services[*]}.service"
-start_cmd="sudo -n systemctl start jellyfin.service radarr.service sonarr.service prowlarr.service qbittorrent.service seerr.service bazarr.service recyclarr.service"
+start_cmd="sudo -n systemctl start bazarr.service jellyfin-ready.target radarr-ready.target sonarr-ready.target prowlarr-ready.target qbittorrent-ready.target seerr-ready.target recyclarr-ready.target"
 
 stopped=false
 restart_services() {
