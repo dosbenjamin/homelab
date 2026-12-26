@@ -27,9 +27,10 @@ authority with the confinement verified below. Keep the Jellyfin daemon and
 its key-writing pre-start hook under the Jellyfin service user.
 
 This decision selects the orchestration layer. The production configuration
-requires encrypted media credentials, persistent storage paths and approved
+uses encrypted media credentials, persistent storage paths and approved
 sources. Automated acquisition through a scoped indexer and enrolled-client
-playback remain delivery checks.
+playback were delivered and verified in the temporary fixture and the
+production deployment; see the [verified media stack](../media-stack.md#verified-on-pi-2026-12-26).
 
 ## Consequences
 

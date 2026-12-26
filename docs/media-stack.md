@@ -3,14 +3,13 @@
 `homelab-pi-media` extends the SD Jellyfin pilot with the full Nixflix stack:
 Jellyfin, Radarr, Sonarr, Prowlarr, Seerr, Recyclarr, qBittorrent and native
 Bazarr. It uses the same `/srv/homelab-media` data root and
-`/var/lib/homelab-media` state root as the pilot. The configuration evaluates
-and is intended to replace the temporary test fixtures once verified on the
-Pi; it is not activated by the normal `homelab-pi` output and requires
-explicit deployment approval.
+`/var/lib/homelab-media` state root as the pilot and is the production output
+active on the Pi since 2026-12-26. The normal `homelab-pi` output remains the
+base provisioning and recovery configuration.
 
-The existing Jellyfin SD pilot remains the active baseline. The USB media
-candidate and the Nixflix acquisition fixtures remain separate outputs until
-the USB migration and permanent deployment are approved.
+The SD pilot, USB media candidate and Nixflix acquisition fixtures remain
+separate outputs. The USB drive remains unmounted and its cutover is pending
+the extended SMART verification described in the [test notes](nixflix-pi-test.md#usb-media-migration).
 
 ## Storage layout
 
@@ -69,7 +68,11 @@ Nixflix reconciles the service connections from the enabled services:
   Jellyfin API key and admin password from `secrets/jellyfin-pilot.json`;
 - Seerr's Jellyfin connection and Radarr/Sonarr links, with its own API key;
 - Recyclarr's default daily 1080p TRaSH baseline for the enabled Arr
-  services;
+  services; Seerr uses the stock `Any` profile until milestone M5 defines
+  language- and quality-aware profiles. The Recyclarr `sqp-streaming`
+  `WEBDL-1080p` minimum size is set to 0 so the 59.9 MB authorized Big Buck
+  Bunny sample can pass size validation; the other TRaSH size rules remain
+  unchanged;
 - native Bazarr connected to Radarr and Sonarr over loopback with the same
   API keys, with language profiles left for milestone M5.
 
@@ -123,8 +126,9 @@ age -d -i /path/to/pi-age-identity homelab-media-state.tar.age |
   ssh benjamin@10.201.0.1 'sudo -n tar -C / -xpf -'
 ```
 
-Restart Jellyfin, Radarr, Sonarr, Prowlarr, Seerr, qBittorrent, Bazarr and
-Recyclarr after extraction, then check failed units, readiness targets, library
+Restart Bazarr and the `jellyfin-ready`, `radarr-ready`, `sonarr-ready`,
+`prowlarr-ready`, `qbittorrent-ready`, `seerr-ready` and `recyclarr-ready`
+targets after extraction, then check failed units, readiness targets, library
 paths and service connections before accepting the restore. Do not restore
 application state while the services are running.
 
@@ -158,9 +162,48 @@ verify a fresh Access SSH session and zero failed units. Application state is
 not rolled back with the system closure, so retain the old state paths until
 the new configuration is accepted.
 
-## Remaining verification
+## Verified on Pi (2026-12-26)
 
-The configuration is evaluated and built, but still needs an approved live
-deployment to verify the full stack permissions, declarative connections,
-Recyclarr profiles, Bazarr synchronization, the scoped indexer, state backup
-and workload behavior on the Pi.
+`homelab-pi-media` was built from the pinned flake, copied across Access SSH
+and activated through a detached transient unit because it replaces the
+connector with `cloudflared-homelab-pi`. The active and boot system paths are
+`/nix/store/0y282rmy6s68r170n9375pdgnryq4x59-nixos-system-homelab-pi-26.11.20261223.a70507a`.
+The new connector is active, the legacy `cloudflared-ssh` unit is inactive, all
+readiness targets are active and systemd reported zero failed units.
+
+- Service users and groups match the declared layout: Radarr, Sonarr,
+  Jellyfin and qBittorrent use `media`; Bazarr keeps its own group and is a
+  member of `media`; Prowlarr, Seerr and Recyclarr keep separate groups. The
+  media roots are `root:media` with group write and setgid, both `.ignore`
+  placeholders exist, and the library and download roots report the same
+  filesystem device so hardlinks work. Application state directories belong
+  to their service users.
+- Prowlarr exposes exactly the reviewed `Homelab Big Buck Bunny` indexer, two
+  applications (Radarr and Sonarr) and one qBittorrent download client. Radarr
+  and Sonarr each have their expected root folder and one qBittorrent client;
+  Radarr has one Torznab indexer from Prowlarr, Sonarr has none for the
+  movie-only source. Seerr has one Jellyfin connection and one Radarr and
+  Sonarr connection, using `Any` until M5 profiles. Recyclarr synced the
+  custom formats and baseline profiles for both Arr services. Bazarr listens
+  on `127.0.0.1:6767` and connected its Radarr and Sonarr SignalR feeds.
+- An approved Seerr request for TMDB `10378` (request `2`) was added to Radarr
+  at 15:57:28Z, grabbed at 16:00:38Z, downloaded by qBittorrent into
+  `/srv/homelab-media/downloads/torrent/radarr/satplus-big-buck-bunny-2008`
+  and imported by Radarr at 16:02:11Z to
+  `/srv/homelab-media/library/movies/Big Buck Bunny (2008) [tmdbid-10378]/Big Buck Bunny (2008) - [WEBDL-480p][AAC 2.0][h264].mp4`.
+  The import is a hardlink to the download (inode link count 2), size
+  59,960,101 bytes, SHA-256
+  `d12748db92b2b443ca514672108ad9899d19ff08b25160c7ea183bf11096eed8`.
+  Jellyfin's `LibraryMonitor` refreshed the `movies` library automatically at
+  16:03:13Z, created item `4165cbb8a7b537fc43d10dddaa2e765c` at 16:03:20Z
+  without manual UI action, and its static stream returned the same SHA-256.
+- Measured with the stack running and during the download, memory was
+  1.6–1.7 GiB used of 3.7 GiB (2.0–2.1 GiB available), SD storage was
+  7.1–7.2 GiB used of 30 GiB (21 GiB available) and no swap was in use. No
+  additional mounts, swap or tuning were declared for this workload; the USB
+  media candidate remains unmounted pending the SMART verification.
+- The encrypted state backup was tested twice. It produced a 100 MB
+  age-encrypted archive containing both `/var/lib/homelab-media` and
+  `/var/lib/recyclarr`, decrypted to the expected path list without any
+  secret paths, and restarted the services with all readiness targets active
+  and zero failed units.

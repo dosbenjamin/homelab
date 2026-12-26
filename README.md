@@ -15,8 +15,9 @@ address with a dedicated key. See the [installation and recovery procedure](docs
 The Pi's encrypted tunnel credential is managed with sops-nix. The
 `Homelab Pi` tunnel carries the SSH infrastructure target and the Jellyfin
 pilot route. Jellyfin playback was verified over WARP. The validated media
-acquisition path is declared for the permanent stack in
-[`homelab-pi-media`](docs/media-stack.md) and awaits an approved deployment.
+stack is active in [`homelab-pi-media`](docs/media-stack.md): Jellyfin,
+Radarr, Sonarr, Prowlarr, Seerr, Recyclarr, qBittorrent and native Bazarr
+are configured from Git with encrypted credentials and an authorized source.
 See the [roadmap](ROADMAP.md).
 
 ## Direction

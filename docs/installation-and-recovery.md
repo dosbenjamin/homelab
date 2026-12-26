@@ -71,10 +71,12 @@ uses the homelab flake's locked nixpkgs and accepts `HOMELAB_DIR`
 `nix.settings.trusted-users = [ "@wheel" ]` in `modules/base` lets wheel
 administrators import closures with `nix-copy-closure`. Builds run through the
 Mac's configured Linux builder. After the Access cutover, connect WARP on
-the enrolled Mac and run from the homelab checkout:
+the enrolled Mac and run from the homelab checkout. The production media
+configuration is `homelab-pi-media`; `homelab-pi` remains the base provisioning
+and recovery output and activating it alone removes the media stack.
 
 ```sh
-nixos-rebuild switch --flake "${HOMELAB_DIR:-$HOME/homelab}#homelab-pi" --target-host benjamin@10.201.0.1 --elevate=sudo --no-reexec
+nixos-rebuild switch --flake "${HOMELAB_DIR:-$HOME/homelab}#homelab-pi-media" --target-host benjamin@10.201.0.1 --elevate=sudo --no-reexec
 ```
 
 `--elevate=sudo` uses the passwordless wheel sudo configured for the Access administrator. `--no-reexec` prevents the Mac client from evaluating a local `/etc/nixos`
@@ -177,8 +179,10 @@ application state or media.
 - Boot-time selection of older extlinux generations was not verified in M1;
   runtime generation rollback was. Do not rely on a boot-menu fallback until it
   has been tested.
-- No application state exists yet; backup and restore drills are defined with
-  services in later milestones.
+- The media stack keeps persistent state under `/var/lib/homelab-media` and
+  `/var/lib/recyclarr`; the encrypted state backup and restore procedure is in
+  [media stack configuration](media-stack.md#backup-and-operational-procedures).
+  A full offsite restore drill remains in milestone M7.
 
 ## Verified on homelab-pi (2026-12-25)
 
