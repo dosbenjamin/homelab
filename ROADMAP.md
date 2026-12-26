@@ -7,10 +7,10 @@ This file is the resumable source of truth for delivery status. Architecture and
 ## Resume here
 
 - Current milestones: M3 — Secrets and private remote access, and M4 — Declarative media stack.
-- Current task: prepare the permanent media configuration after selecting Nixflix. See [ADR 0002](docs/decisions/0002-media-stack-orchestration.md).
-- Blockers: the pilot uses the SD card. The USB 3 HDD migration follows once the stack is configured. Encrypted media credentials, a scoped indexer and the private web trial are pending.
-- Next action: wire encrypted Jellyfin credentials for the SD pilot using the [planned storage paths](docs/architecture.md#pi-media-pilot-storage).
-- Last validation: the confined Jellyfin helper passed on existing and clean Pi state. On clean state it requested a restart, Jellyfin injected the key, and both Jellyfin and Seerr became ready with zero failed units. The baseline was restored, the clean test mounts were removed, and a fresh SSH check reported zero failed units. The storage inventory found 22 GiB available on the SD root filesystem and no additional attached disk.
+- Current task: validate the Jellyfin SD pilot and sops-nix decryption on the Pi. See the [pilot procedure](docs/nixflix-pi-test.md#sd-pilot-with-encrypted-credentials).
+- Blockers: the pilot still needs a first boot, authenticated API check and private web trial. The scoped indexer and USB 3 HDD migration remain open.
+- Next action: build from the enrolled Mac, activate temporarily and check Jellyfin authentication, libraries and the loopback binding.
+- Last validation: the encrypted Jellyfin pilot built on ARM64 and passed repository checks. The Pi tested the confined helper on existing and clean state in the previous generation and returned to the baseline.
 
 ## Milestones
 

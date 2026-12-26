@@ -76,6 +76,13 @@
         ];
       };
 
+      nixosConfigurations.homelab-pi-jellyfin-pilot = self.nixosConfigurations.homelab-pi.extendModules {
+        modules = [
+          nixflix.nixosModules.default
+          ./hosts/homelab-pi/jellyfin-pilot.nix
+        ];
+      };
+
       nixosModules.base = ./modules/base/default.nix;
 
       formatter = forAllSystems (

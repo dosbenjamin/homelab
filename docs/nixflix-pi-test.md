@@ -64,6 +64,38 @@ loads the boot profile. Temporary activation can write persistent state,
 primarily under `/var/lib/homelab-nixflix-test`. Recyclarr also uses its native
 state directory under `/var/lib/recyclarr`. Retain state for diagnosis.
 
+## SD pilot with encrypted credentials
+
+The `homelab-pi-jellyfin-pilot` output starts Jellyfin on loopback with
+two libraries under `/srv/homelab-media` and state under
+`/var/lib/homelab-media`. The two credentials in
+`secrets/jellyfin-pilot.json` are encrypted to the Pi recipient. sops-nix
+decrypts them on the Pi. The confined API-key helper reads its one key
+through a systemd credential and retains the upstream restart and injection
+ordering. The regular provisioning image uses the base `homelab-pi` output.
+
+Build from the enrolled Mac using the configured ARM64 builder. Record the
+active and boot system paths using the preflight command above. Activate the
+pilot only as a temporary generation for the initial verification.
+
+```sh
+nix build --no-link --print-out-paths \
+  '.#nixosConfigurations.homelab-pi-jellyfin-pilot.config.system.build.toplevel'
+nixos-rebuild test --flake "$PWD#homelab-pi-jellyfin-pilot" \
+  --target-host benjamin@10.201.0.1 --elevate=sudo --no-reexec
+ssh benjamin@10.201.0.1 '
+  sudo -n test -s /run/secrets/media-jellyfin-api &&
+  sudo -n test -s /run/secrets/media-jellyfin-admin &&
+  systemctl is-active jellyfin.service jellyfin-ready.target &&
+  systemctl --failed --no-pager
+'
+```
+
+Check the local authenticated Jellyfin API, both library paths and the
+loopback listener before preparing a private web route. Use the recorded
+baseline system path for rollback. Keep the pilot password on the trusted
+client and avoid copying either decrypted value into logs or chat.
+
 ## Authorized-media workflow
 
 Select one film with an authorized source that can be restricted to the test
