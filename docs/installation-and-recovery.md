@@ -156,9 +156,13 @@ or locally on the Pi:
 sudo nixos-rebuild switch --rollback
 ```
 
-Verify with `nixos-rebuild list-generations` and open a fresh SSH session using
-the access path configured in the selected generation. NixOS
-generations roll back the system closure only, not application state or media.
+When a switch changes the Cloudflare connector that carries the active SSH
+session, run the activation from a detached transient systemd unit (for
+example with `systemd-run --no-block`) so session loss cannot interrupt it,
+then reconnect and verify. Verify with `nixos-rebuild list-generations` and
+open a fresh SSH session using the access path configured in the selected
+generation. NixOS generations roll back the system closure only, not
+application state or media.
 
 ## Recovery
 

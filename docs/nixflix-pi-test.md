@@ -60,9 +60,13 @@ UI is loopback-only and allows local requests without login for this test.
 Use the previously recorded active system path to restore the baseline with
 `sudo /nix/store/<previous-system>/bin/switch-to-configuration test`, then
 verify a fresh Access SSH session. If SSH is unavailable, physical reboot
-loads the boot profile. Temporary activation can write persistent state,
-primarily under `/var/lib/homelab-nixflix-test`. Recyclarr also uses its native
-state directory under `/var/lib/recyclarr`. Retain state for diagnosis.
+loads the boot profile. When a switch changes the connector that carries Access
+SSH, run it from a detached transient unit such as
+`sudo systemd-run --unit=homelab-restore-baseline --no-block .../bin/switch-to-configuration test`
+so losing the SSH session cannot interrupt activation, then reconnect and
+verify. Temporary activation can write persistent state, primarily under
+`/var/lib/homelab-nixflix-test`. Recyclarr also uses its native state directory
+under `/var/lib/recyclarr`. Retain state for diagnosis.
 
 ## SD pilot with encrypted credentials
 
@@ -130,15 +134,14 @@ Pre-migration checks found a clean, never-mounted ext4 filesystem with
 negotiated USB SuperSpeed at 5 Gbit/s. SMART attributes were readable
 through the enclosure, but the overall ATA status response was incomplete.
 The drive reported 56,616 power-on hours and zero reallocated, pending or
-offline-uncorrectable sectors. The first extended SMART test ended with
-`Aborted by host`. No matching USB reset or disk I/O error was found in the
-kernel log. A second extended test was started on the unmounted disk.
-Leave the Pi and enclosure powered through the estimated completion time
-before querying the result. Check it before migration using
+offline-uncorrectable sectors. Both extended SMART tests through the current
+enclosure ended with `Aborted by host` at 90% remaining. The first attempt
+had no matching USB reset or disk I/O error in the kernel log. Verify the
+drive with a connection that supports its SMART self-tests before migrating.
+Check the result using
 `smartctl -c -l selftest -d sat` as root against
 `/dev/disk/by-id/ata-ST2000DM001-1CH164_Z1E66CLJ`. The top extended test
-entry must show `Completed without error`. If it aborts again, verify the
-drive with a connection that supports its SMART self-tests before migrating.
+entry must show `Completed without error`.
 At cutover, use `noatime` for the media mount to avoid access-time writes
 during reads. Keep ext4 journaling and the other performance defaults.
 
@@ -165,22 +168,92 @@ during reads. Keep ext4 journaling and the other performance defaults.
 
 ## Authorized-media workflow
 
-Select one film with an authorized source that can be restricted to the test
-release. Record its metadata identity and source before enabling any indexer.
-As an openly licensed candidate, the Blender Foundation publishes
-[Big Buck Bunny under CC BY 3.0](https://peach.blender.org/about/) and provides
-[official downloads](https://peach.blender.org/download/). A downloaded file
-can test import and playback. The full automated request test also needs a
-verified compatible indexer for the authorized release.
+The acquisition fixture uses `homelab-pi-nixflix-acquisition-test`, with
+fresh application state under `/var/lib/homelab-nixflix-acquisition-test`
+and the same temporary credential preflight as the base trial. It leaves
+Recyclarr disabled so the acquisition trial uses the fresh Arr profiles
+and does not share Recyclarr state.
 
-Prowlarr provides an [Internet Archive indexer](https://github.com/Prowlarr/Indexers/blob/master/definitions/v11/internetarchive.yml).
-The [candidate item](https://archive.org/details/satplus-big-buck-bunny-2008)
-declares the same CC BY 3.0 license and lists an H.264 MP4 and an Archive
-torrent. The upstream indexer searches the general archive without a license
-filter. Restrict a test adapter to the reviewed item before enabling
-automatic grabs. Runtime availability and matching by Radarr are pending.
+The fixture's only Prowlarr indexer pins the [reviewed Internet Archive item](https://archive.org/details/satplus-big-buck-bunny-2008)
+for [Big Buck Bunny (2008), CC BY 3.0](https://peach.blender.org/about/),
+TMDB ID `10378`. Every query sent to Internet Archive uses that exact
+identifier, and the definition returns a fixed torrent URL. It identifies
+itself with a scoped `HomelabAcquisition/1.0` User-Agent because Archive.org
+tarpits Prowlarr's default agent. Prowlarr filters the result against the
+search terms. The feed's peer counts are placeholders.
 
-Use the temporary configuration for the workflow. Record the Seerr request,
-its Radarr entry, the Prowlarr search result, qBittorrent completion, Radarr
-import and Jellyfin playback. Check the Jellyfin session for direct play.
-Keep the network access model described in [ADR 0004](decisions/0004-private-remote-access.md).
+Jellyfin skips empty top-level library roots during validation, so the
+physical `movies` and `tv` folders were never persisted on a fresh state.
+Without those folders, a Radarr update notification has no existing item to
+refresh and real-time monitoring has no persisted folder to watch. The test
+configuration therefore seeds a self-ignoring `.ignore` file in both media
+roots before the first library scan. The placeholder is owned by the library
+group, ignored by Jellyfin's resolver, and keeps the bundled Arr update
+notification path without overriding Nixflix's real-time monitor default.
+
+After explicit approval, temporarily activate the acquisition fixture using
+the base trial's build, preflight and rollback procedure with the acquisition
+output name. Use a fresh fixture state for the first run. Before making a
+request, confirm that `.ignore` exists in both media roots, Prowlarr loaded
+exactly one indexer, that a search for Big Buck Bunny returns the pinned
+release and that an unrelated movie returns no results. Verify the indexer
+appears in Radarr. Confirm Jellyfin's initial library scan completed with
+physical library folders present, and that both libraries use Nixflix's
+default update configuration.
+
+Submit the request in Seerr and record its Radarr entry, Prowlarr result,
+completed qBittorrent download, automatic Radarr import and automatic Jellyfin
+discovery without a manual refresh. Confirm the Jellyfin stream matches the
+original file and that no manual grab, download or import was needed. After a
+restart, verify the existing wiring and indexer remain available without
+duplicate records. Record any profile, filename or availability rejection and
+restore the prior generation. Keep the network access model described in
+[ADR 0004](decisions/0004-private-remote-access.md).
+
+### Pi acquisition trial results
+
+- The first trial established the request, grab, download, import and
+  in-place restart path, but not automatic Jellyfin discovery: the movie
+  appeared only after an explicit library refresh. Retained Jellyfin state
+  and the v12.4 `LibraryMonitor` and `Folder` paths showed that empty
+  top-level roots were skipped, so no physical library folder existed for
+  the file-change refresher to find. The configuration now seeds
+  self-ignoring `.ignore` placeholders in both media roots and leaves the
+  real-time monitor at the Nixflix default.
+- On 2026-12-26 the rebuilt fixture ran with fresh state under
+  `/var/lib/homelab-nixflix-acquisition-test`; the earlier trial state was
+  retained at `/var/lib/homelab-nixflix-acquisition-test-trial1`. The
+  placeholders existed in both media roots before the first library scan,
+  Jellyfin persisted the physical `movies` and `tv` folders under its
+  library roots, and both libraries kept `EnableRealtimeMonitor=false`.
+- Prowlarr loaded exactly one indexer. A Big Buck Bunny search returned the
+  pinned release and an unrelated Sintel search returned zero. Radarr had
+  one Torznab indexer with automatic search, interactive search and RSS
+  enabled.
+- Seerr approved request 1 for TMDB `10378` at 14:40:27Z. Radarr added the
+  movie at 14:40:30Z, automatically grabbed the release at 14:40:36Z,
+  qBittorrent completed the download, and Radarr imported the
+  59,960,101-byte MP4 at 14:43:35Z to
+  `/var/lib/homelab-nixflix-acquisition-test/media/movies/Big Buck Bunny (2008)/satplus-big-buck-bunny-2008.mp4`.
+  The import and qBittorrent download were hardlinked to the same inode
+  (link count 2) with SHA-256
+  `d12748db92b2b443ca514672108ad9899d19ff08b25160c7ea183bf11096eed8`.
+- Jellyfin automatically refreshed the `movies` library at 14:44:36Z,
+  61 seconds after the import, and created Big Buck Bunny (2008) as item
+  `c9afd9a647f7d6236734f1726fb33357` with TMDB `10378` and IMDb
+  `tt1254207`, without any manual refresh or scan. Its static stream
+  returned the same SHA-256. Seerr then reported the request and media as
+  available (status 5) with that Jellyfin item ID.
+- Restarting Jellyfin, Radarr, Sonarr, Prowlarr, Seerr, qBittorrent and
+  Bazarr in place returned every readiness target to active with no failed
+  units. API checks still found exactly one Prowlarr indexer, two Prowlarr
+  applications (Radarr and Sonarr), one Radarr indexer, one Radarr
+  qBittorrent client, one imported Radarr movie, one Seerr Radarr
+  connection and the same available request, and two Jellyfin libraries
+  with the same movie. Sonarr had its qBittorrent client and no indexer,
+  as expected for the movie-only definition.
+- The previous baseline generation was restored after the trial. A direct
+  switch interrupted SSH when it stopped the shared connector; after a
+  reboot restored access, the switch was completed from a detached
+  transient systemd unit. A fresh Access SSH check confirmed sudo,
+  active Jellyfin, zero failed units and both retained state directories.
