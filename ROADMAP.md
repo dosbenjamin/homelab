@@ -9,8 +9,8 @@ This file is the resumable source of truth for delivery status. Architecture and
 - Current milestones: M3 — Secrets and private remote access, and M4 — Declarative media stack.
 - Current task: prepare the permanent media configuration after selecting Nixflix. See [ADR 0002](docs/decisions/0002-media-stack-orchestration.md).
 - Blockers: production storage, encrypted media credentials, a scoped indexer and the private web trial are pending.
-- Next action: return the Pi to the baseline and unmount the clean test state, then define permanent storage and credentials.
-- Last validation: the confined Jellyfin helper passed on existing and clean Pi state. On clean state it requested a restart, Jellyfin injected the key, and both Jellyfin and Seerr became ready with zero failed units.
+- Next action: inventory the Pi’s attached storage and select permanent paths before declaring mounts and encrypted media credentials.
+- Last validation: the confined Jellyfin helper passed on existing and clean Pi state. On clean state it requested a restart, Jellyfin injected the key, and both Jellyfin and Seerr became ready with zero failed units. The baseline was restored, the clean test mounts were removed, and a fresh SSH check reported zero failed units.
 
 ## Milestones
 
