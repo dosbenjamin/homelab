@@ -83,9 +83,15 @@ readiness targets became active and systemd reported zero failed units.
   working sudo, both system paths pointed to the original generation, and
   systemd reported zero failed units.
 
+An encrypted archive of the stopped stack, Recyclarr state and runtime test
+credentials was restored into a separate directory on the Pi. Temporary bind
+mounts presented the copies at the original paths. The test generation started
+without failed units. The API checks reproduced both Jellyfin libraries, both
+Prowlarr applications, the qBittorrent clients and both Seerr links. The
+original generation was then reactivated and the three mounts were removed.
+
 The adoption decision remains proposed. An authorized-media request and
-playback, backup coverage, and the Jellyfin bootstrap privilege review remain
-open.
+playback and the Jellyfin bootstrap privilege review remain open.
 
 ## References
 
