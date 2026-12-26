@@ -117,6 +117,21 @@ in
     seerr = {
       enable = true;
       apiKey._secret = secretPath "media-seerr-api";
+      radarr.Radarr = {
+        apiKey._secret = secretPath "media-radarr-api";
+        activeDirectory = builtins.head config.nixflix.radarr.mediaDirs;
+        # M5 replaces this permissive baseline with language-aware profiles.
+        activeProfileName = "Any";
+        isDefault = true;
+      };
+      sonarr.Sonarr = {
+        apiKey._secret = secretPath "media-sonarr-api";
+        activeDirectory = builtins.head config.nixflix.sonarr.mediaDirs;
+        activeAnimeDirectory = builtins.head config.nixflix.sonarr.mediaDirs;
+        # M5 replaces this permissive baseline with language-aware profiles.
+        activeProfileName = "Any";
+        isDefault = true;
+      };
     };
     # The pilot and the Nixflix Arr defaults both declare these library paths;
     # replace the merged list so Jellyfin receives one path per library.
@@ -124,7 +139,17 @@ in
       Movies.paths = lib.mkForce [ "${mediaDir}/movies" ];
       Shows.paths = lib.mkForce [ "${mediaDir}/tv" ];
     };
-    recyclarr.enable = true;
+    recyclarr = {
+      enable = true;
+      # The reviewed Big Buck Bunny sample is 59.9 MB; allow it without
+      # relaxing the other TRaSH quality size rules.
+      config.radarr.radarr.quality_definition.qualities = [
+        {
+          name = "WEBDL-1080p";
+          min = 0;
+        }
+      ];
+    };
     torrentClients.qbittorrent = {
       enable = true;
       password._secret = secretPath "media-qbittorrent-password";
