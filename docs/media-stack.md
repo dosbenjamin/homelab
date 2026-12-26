@@ -160,9 +160,9 @@ scripts. A Jellyfin web layout change may require updating the pinned theme or
 the injection; the build fails loudly if `</body>` is no longer present.
 
 The packages evaluate and build for `aarch64-linux` through the Linux builder.
-The theme is active on the Pi as generation 13; see
-[Abyss theme verification](#abyss-theme-verification-2026-12-26). A browser
-visual check with a hard refresh remains for the operator.
+The theme is active and booted on the Pi as generation 13; see
+[Abyss theme verification](#abyss-theme-verification-2026-12-26). The operator
+confirmed the visual rendering after a hard refresh.
 
 ## Abyss theme verification (2026-12-26)
 
@@ -171,12 +171,15 @@ visual check with a hard refresh remains for the operator.
 `/nix/store/5836asf4xmbzdkypxpcsracnb16if31p-nixos-system-homelab-pi-26.11.20261223.a70507a`.
 Generation 12
 (`/nix/store/an3vpgy645n07bzba81x55q9qq3m5pmh-nixos-system-homelab-pi-26.11.20261223.a70507a`)
-remains the rollback generation; the running booted system remains
-`/nix/store/8dcb4zihs8gc3laq5cmakd7z0jlj7v25-nixos-system-homelab-pi-26.11.20261223.a70507a`
-until reboot. All readiness targets, `jellyfin.service`,
-`jellyfin-branding.service`, `jellyfin-abyss-preferences.service`,
-`cloudflared-homelab-pi.service`, `sshd.service` and `bazarr.service` were
-active, with no failed units.
+remains the rollback generation. The running system was still generation 12
+until the Pi was rebooted on 2026-12-26; since that reboot the booted and
+active systems are both generation 13, with zero failed units, all readiness
+targets active, `jellyfin-branding.service` and
+`jellyfin-abyss-preferences.service` successful, the patched webdir in use, and
+the Abyss assets returning HTTP 200 on loopback and over WARP. All readiness
+targets (`jellyfin`, `radarr`, `sonarr`, `prowlarr`, `qbittorrent`, `seerr`,
+`recyclarr`), `cloudflared-homelab-pi.service`, `sshd.service` and
+`bazarr.service` were active.
 
 - The live Jellyfin process uses
   `--webdir=/nix/store/4cx7ybnm8qmsc5x6dya6nn3szdh2psfi-jellyfin-web-abyss/share/jellyfin-web`.
@@ -188,9 +191,10 @@ active, with no failed units.
 - The branding API returns `@import url('/web/abyss/abyss.css');`.
 - The `admin` display preferences for `emby` return `ShowBackdrop=true`,
   `appTheme=dark`, `dashboardTheme=dark`, homesections `resume`, `nextup`,
-  `smalllibrarytiles`, `latestmedia`, and `none` for orders 4–9.
-- Browser rendering after a hard refresh is still to be checked visually by the
-  operator.
+  `smalllibrarytiles`, `latestmedia`, and `none` for orders 4–9. The
+  preferences service reports the settings are already configured on restart.
+- The operator confirmed the browser rendering after a hard refresh was
+  correct; no visual defects were reported.
 
 ## Encrypted credentials
 

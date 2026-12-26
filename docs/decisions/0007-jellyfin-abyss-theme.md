@@ -62,6 +62,7 @@ configuration service.
   update check from Google, jsDelivr and GitHub. Self-hosting those assets is a
   separate change.
 - Activated on the Pi on 2026-12-26 as generation 13 from commit `1b83b0c`.
-  HTTP assets, the branding CSS and the admin display preferences were verified
-  live; a visual browser check with a hard refresh remains for the operator.
+  HTTP assets, the branding CSS, the admin display preferences and the browser
+  rendering after a hard refresh were verified live; the Pi was rebooted so
+  generation 13 is the booted system.
   See the [theme verification](../media-stack.md#abyss-theme-verification-2026-12-26).
