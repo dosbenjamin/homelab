@@ -7,10 +7,10 @@ This file is the resumable source of truth for delivery status. Architecture and
 ## Resume here
 
 - Current milestones: M3 — Secrets and private remote access, and M4 — Declarative media stack.
-- Current task: close the temporary media trial and decide on Nixflix. See [ADR 0002](docs/decisions/0002-media-stack-orchestration.md#authorized-media-trial).
+- Current task: decide on Nixflix after the completed temporary media trial. See [ADR 0002](docs/decisions/0002-media-stack-orchestration.md#authorized-media-trial).
 - Blockers: unattended acquisition needs a scoped indexer. A real Jellyfin client and private web route still need testing.
-- Next action: return the Pi to the baseline, then record the Nixflix adoption decision and plan the first private web trial.
-- Last validation: an authorized test torrent completed, Seerr created the Radarr entry, Radarr imported a copy, and Jellyfin served bytes matching the original MP4. The earlier restore drill also reproduced the service wiring.
+- Next action: record the Nixflix adoption decision, including the Jellyfin bootstrap privilege, then plan the first private web trial.
+- Last validation: an authorized test torrent completed, Seerr created the Radarr entry, Radarr imported a copy, and Jellyfin served bytes matching the original MP4. A fresh Access SSH session confirmed the baseline was restored with no failed units. The earlier restore drill reproduced the service wiring.
 
 ## Milestones
 

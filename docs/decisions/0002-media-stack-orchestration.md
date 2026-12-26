@@ -101,7 +101,9 @@ via qBittorrent. The torrent was submitted directly. Seerr submitted the request
 and Radarr created the matching movie. Radarr needed an explicit movie association
 for the downloaded filename. Manual import in copy mode succeeded and preserved
 the download. After a library scan, Jellyfin served the imported MP4 through
-its static video endpoint. Its SHA-256 matched the on-disk file.
+its static video endpoint. Its SHA-256 matched the on-disk file. The trial
+then returned to the original generation. A fresh Access SSH session had
+working sudo and systemd reported zero failed units.
 
 The trial verified the local original stream. Automated indexer selection and
 playback from an enrolled Jellyfin client remain open.
