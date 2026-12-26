@@ -60,12 +60,32 @@ when the key needs to be injected. Jellyfin's pre-start hook writes the key
 directly to SQLite. Review the privilege and database-schema dependency before
 adopting the module.
 
-The decision remains proposed. The next verification uses the
-[temporary Pi test configuration](../nixflix-pi-test.md) on a dedicated test
-branch. Verify first boot, reconciliation after restart, Jellyfin libraries,
-Seerr and Arr links, the download client, Recyclarr, Bazarr write access and
-state backup coverage before adopting Nixflix.
+The [temporary Pi test configuration](../nixflix-pi-test.md) supplied the
+runtime evidence below.
 
+## Temporary Pi trial
+
+The ARM64 test generation was built from the Mac and activated with
+`nixos-rebuild test`. A fresh Access SSH session had working sudo. All
+readiness targets became active and systemd reported zero failed units.
+
+- Jellyfin exposed the Movies and Shows libraries at the declared paths.
+- Prowlarr listed Radarr and Sonarr. Both listed qBittorrent as a download
+  client, and Seerr listed one connection to each.
+- Recyclarr's first recorded run exited successfully. Bazarr could create and
+  remove a temporary file in each library as its service user.
+- Available memory was 2.0 GiB with the stack running, down from 3.2 GiB at
+  preflight. Free SD space was 22 GiB, down from 25 GiB. These are point-in-time
+  readings without a playback or download workload.
+- Jellyfin, Radarr, Sonarr and Seerr became ready after restart. The repeat API
+  inspection after restart was not recorded.
+- The previous generation was reactivated. A fresh Access SSH session had
+  working sudo, both system paths pointed to the original generation, and
+  systemd reported zero failed units.
+
+The adoption decision remains proposed. An authorized-media request and
+playback, backup coverage, and the Jellyfin bootstrap privilege review remain
+open.
 
 ## References
 

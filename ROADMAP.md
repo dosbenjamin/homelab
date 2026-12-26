@@ -6,11 +6,11 @@ This file is the resumable source of truth for delivery status. Architecture and
 
 ## Resume here
 
-- Current milestones: M3 — Secrets and private remote access, and M4 — Declarative media stack (local compatibility spike).
-- Current task: run the temporary Pi configuration from the enrolled Mac. See [Pi test procedure](docs/nixflix-pi-test.md).
-- Blockers: this workspace cannot reach the Pi over Access SSH. M3 web routes and Jellyfin throughput require a running application.
-- Next action: build the pinned test commit from the Mac, check Pi storage over Access SSH at `benjamin@10.201.0.1`, activate temporarily and verify service wiring and rollback.
-- Last validation: the temporary Pi configuration built on ARM64, and repository validation passed for both Pi outputs. Provisioning uses the current DHCP address and dedicated SSH key. Post-cutover commands use the Access target. Repository-wide SSH reference audit and ARM64 validation passed. The previous M3 validation confirmed WARP access to a temporary HTTP page, Access-only SSH with sudo and a Cloudflare audit event.
+- Current milestones: M3 — Secrets and private remote access, and M4 — Declarative media stack.
+- Current task: close the remaining Nixflix adoption checks after the temporary Pi trial. See [ADR 0002](docs/decisions/0002-media-stack-orchestration.md#temporary-pi-trial).
+- Blockers: backup coverage and the authorized-media workflow still need verification. M3 web routes and Jellyfin throughput require a running application.
+- Next action: verify application state and backup coverage, then record the Nixflix decision and plan the first private web service trial.
+- Last validation: the Pi trial confirmed initial API wiring, Recyclarr sync, Bazarr write access, service readiness after restart and return to the original Access-only generation. Repository validation passed on ARM64.
 
 ## Milestones
 
@@ -98,14 +98,15 @@ Done when: secrets decrypt only on the host, a test device reaches the web panel
 
 ### M4 — Declarative media stack
 
-Status: In progress (local compatibility spike)
+Status: In progress (Pi trial completed)
 
 Depends on: M2, M3
 
 Outcome: Jellyfin, Radarr, Sonarr, Prowlarr, Seerr, Bazarr, Recyclarr and an authorized download client are installed and interconnected from Git.
 
 - [x] Evaluate and build the Nixflix stack with native Bazarr on aarch64/NixOS 26.11 ([ADR 0002](docs/decisions/0002-media-stack-orchestration.md#compatibility-spike-2026-12-26))
-- [ ] Complete the time-boxed runtime checks on the Pi using the [test procedure](docs/nixflix-pi-test.md)
+- [x] Run the temporary Pi trial and verify initial API wiring, service readiness and rollback ([results](docs/decisions/0002-media-stack-orchestration.md#temporary-pi-trial))
+- [ ] Verify API wiring after restart, the authorized-media workflow and backup coverage
 - [ ] Accept or reject Nixflix and record the result; use native modules plus a thin reconciliation layer if needed
 - [ ] Define storage layout, service users/groups and permissions
 - [ ] Measure the workload and declare any needed storage mounts, swap or tuning
