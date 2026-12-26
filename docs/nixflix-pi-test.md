@@ -110,11 +110,58 @@ ssh benjamin@10.201.0.1 '
 '
 ```
 
-Cloudflare-side setup is external to the flake. The proposed trial route
-is `10.201.0.2/32` on `Homelab Pi Web`. Verify WARP reachability using
+Cloudflare-side setup is external to the flake. The pilot route
+is `10.201.0.2/32` on `Homelab Pi`. Verify WARP reachability using
 `/System/Info/Public` first, then verify the web login and playback from one
 enrolled client. Remove the trial route if reverting the pilot.
 See [ADR 0004](decisions/0004-private-remote-access.md#jellyfin-web-pilot).
+
+## USB media migration
+
+The dedicated USB disk is a 2 TB Seagate ST2000DM001-1CH164, serial
+`Z1E66CLJ`, in an Intenso enclosure. The operator approved formatting its
+unmounted partition. It now contains ext4 with label `HOMELAB_MEDIA` and
+UUID `2d046c36-2fa3-4c82-b50e-f76deb1e5294`. The Pi still boots from the
+SD, and the USB partition is unmounted. The SD media tree was 58 MiB at
+preflight.
+
+Pre-migration checks found a clean, never-mounted ext4 filesystem with
+4 KiB blocks, journaling enabled and zero reserved blocks. The link
+negotiated USB SuperSpeed at 5 Gbit/s. SMART attributes were readable
+through the enclosure, but the overall ATA status response was incomplete.
+The drive reported 56,616 power-on hours and zero reallocated, pending or
+offline-uncorrectable sectors. The first extended SMART test ended with
+`Aborted by host`. No matching USB reset or disk I/O error was found in the
+kernel log. A second extended test was started on the unmounted disk.
+Leave the Pi and enclosure powered through the estimated completion time
+before querying the result. Check it before migration using
+`smartctl -c -l selftest -d sat` as root against
+`/dev/disk/by-id/ata-ST2000DM001-1CH164_Z1E66CLJ`. The top extended test
+entry must show `Completed without error`. If it aborts again, verify the
+drive with a connection that supports its SMART self-tests before migrating.
+At cutover, use `noatime` for the media mount to avoid access-time writes
+during reads. Keep ext4 journaling and the other performance defaults.
+
+1. For the migration window, record the active and boot generations and
+   verify a fresh Access SSH session. Stop Jellyfin and all other writers
+   to `/srv/homelab-media` that are active at the time.
+2. Mount the USB partition by UUID at a separate staging directory. Copy
+   the entire SD media tree in one root `rsync -aHAX --numeric-ids` pass,
+   using trailing slashes on the source and destination. Compare with
+   a checksum dry run using the same options plus `--dry-run --checksum
+   --itemize-changes`. Unmount the staging mount after verification.
+3. Use the `homelab-pi-jellyfin-usb` output for the candidate. It declares the
+   UUID mount at `/srv/homelab-media` and gates Jellyfin and the media-directory
+   initializer on it. Application state stays on the SD. Test that boot and
+   Access SSH work without the USB disk and that the SD media tree receives
+   no writes from these units while the mount is absent.
+4. With explicit deployment approval and a verified rollback path, test the
+   candidate. Confirm the mounted UUID, filesystem identity for downloads
+   and both libraries, hardlink
+   creation and permissions under the actual service users. Verify
+   Jellyfin still finds the libraries. For rollback, stop the writers and
+   unmount the USB before starting the previous configuration against the
+   retained SD tree. Copy back any new data explicitly if needed.
 
 ## Authorized-media workflow
 

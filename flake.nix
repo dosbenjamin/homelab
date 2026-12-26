@@ -83,6 +83,12 @@
         ];
       };
 
+      nixosConfigurations.homelab-pi-jellyfin-usb =
+        self.nixosConfigurations.homelab-pi-jellyfin-pilot.extendModules
+          {
+            modules = [ ./hosts/homelab-pi/jellyfin-usb.nix ];
+          };
+
       nixosModules.base = ./modules/base/default.nix;
 
       formatter = forAllSystems (

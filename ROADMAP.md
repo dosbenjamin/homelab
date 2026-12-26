@@ -7,10 +7,17 @@ This file is the resumable source of truth for delivery status. Architecture and
 ## Resume here
 
 - Current milestones: M3 — Secrets and private remote access, and M4 — Declarative media stack.
-- Current task: validate the dedicated Jellyfin loopback address, then test the private web tunnel route. See [ADR 0004](docs/decisions/0004-private-remote-access.md).
-- Blockers: the loopback binding and WARP access for the pilot /32 need runtime validation. The scoped indexer and USB 3 HDD migration remain open.
-- Next action: verify `10.201.0.2:8096` from the Pi, then add the exact route to the web tunnel after approval. No route or WARP exclusion covers the address.
-- Last validation: the Jellyfin SD pilot decrypted both sops secrets on the Pi. The API key returned both libraries at the declared paths, the admin password authenticated, and TCP 8096 listened only on loopback. No units failed. The web tunnel is healthy and Gateway TCP proxying is enabled.
+- Current task: finish the Jellyfin WARP trial and prepare the USB cutover using the new `homelab-pi-jellyfin-usb` candidate. See [ADR 0004](docs/decisions/0004-private-remote-access.md) and the [migration procedure](docs/nixflix-pi-test.md#usb-media-migration).
+- Blockers: physical recovery still needs a live check. The single-connector configuration is active temporarily and the boot profile still points to the prior generation. The USB migration awaits the extended SMART result. The full declarative stack and scoped indexer remain open.
+- Next action: check the second SMART result after 13:48 CET on 2026-12-26. Arrange the physical recovery test and obtain explicit approval before deploying the renamed connector or migrating media.
+- Last validation: Jellyfin answered locally and from the enrolled Mac with WARP connected at `10.201.0.2:8096`. TCP 22 on that address timed out, Access SSH still worked and there were no failed units. The authorized USB format succeeded and the SD remained the root filesystem. `./scripts/validate.sh` passed on macOS, with Linux-only checks skipped.
+- Storage preflight: ext4 reports clean and never mounted, the USB link negotiated 5 Gbit/s, and SMART showed no reallocated, pending or uncorrectable sectors. The drive reported 56,616 power-on hours. See the [migration procedure](docs/nixflix-pi-test.md#usb-media-migration) for the extended test and mount settings.
+- USB candidate validation: the flake evaluated and the ARM64 closure, formatting checks and base-module check built successfully. The USB closure also rebuilt with the renamed connector and has not been activated on the Pi.
+- Playback validation: the operator reported smooth playback of Big Buck Bunny from the enrolled client, and Jellyfin reported `DirectPlay` for the live session.
+- Tunnel consolidation validation: `nixos-rebuild test` activated the single-connector generation on the Pi. The connector restart interrupted the deployment's SSH session. A fresh Access SSH session then verified the active system, unchanged boot profile, working sudo, absent legacy connector and no failed units. Jellyfin health over WARP passed.
+- Tunnel secrets: the active test generation exposes only the shared tunnel token. The obsolete web tunnel manifest was removed from the working tree.
+- Tunnel naming: the candidate uses `cloudflared-homelab-pi` for the shared connector and its encrypted token. The rename awaits deployment.
+- USB cutover preflight: the first extended SMART test was aborted by the host. A second test started with the partition unmounted. The Pi still has 22 GiB free on the SD, the media tree is 58 MiB, and `rsync` is available.
 
 ## Milestones
 
@@ -79,19 +86,19 @@ Outcome: sops-nix/age is operational and the homelab is reachable privately thro
 
 - [x] Provision the Pi age recipient and verify its encrypted backup
 - [x] Provision the Pi age key outside Git and install images
-- [x] Encrypt the web tunnel token and configure runtime delivery through sops-nix
+- [x] Encrypt the shared tunnel token and configure runtime delivery through sops-nix
 - [x] Pin sops-nix and configure the Pi to use its dedicated age identity
 - [x] Verify first secret decryption and local connector activation on the Pi
 - [x] Verify connector connectivity in Cloudflare during temporary activation
 - [x] Activate the tested generation persistently
-- [x] Inventory existing tunnels, routes and the WARP profile. Four non-overlapping server routes in the default virtual network use external VPS connectors.
+- [x] Inventory existing tunnels, routes and the WARP profile and check for overlap with the homelab routes.
 - [x] Verify routing and CIDR overlap for the temporary web destination from the enrolled Mac
 - [x] Retrieve a private HTTP page over WARP, verify SSH is unreachable on that route, and remove the temporary route
-- [x] Select dedicated Pi tunnels for web and Access for Infrastructure and record the design
-- [ ] Configure `cloudflared` and narrowly scoped private route(s) for web panels and pages only, with encrypted credentials
+- [x] Confirm both scoped routes use the single `Homelab Pi` tunnel and record the design
+- [x] Configure `cloudflared` and narrowly scoped private route(s) for web panels and pages only, with encrypted credentials
 - [x] Activate Access-only SSH with a separate infrastructure target and remove the temporary key from the normal generation
 - [x] Verify Access audit logging for a successful SSH session
-- [ ] Validate access from one enrolled device without opening public ports
+- [x] Validate access from one enrolled device without opening public ports
 - [ ] Decide how Jellyfin remote video is handled after measuring the private path
 
 Done when: secrets decrypt only on the host, a test device reaches the web panels and pages over WARP without broad LAN exposure, public hostnames or inbound ports, and SSH administration has been tested. The recovery procedure is documented in [installation and recovery](docs/installation-and-recovery.md).
@@ -115,6 +122,8 @@ Outcome: Jellyfin, Radarr, Sonarr, Prowlarr, Seerr, Bazarr, Recyclarr and an aut
 - [x] Define the SD pilot storage layout and the migration boundary for the USB 3 HDD
 - [ ] Apply the storage paths and verify service users, groups and permissions across the full stack
 - [x] Activate the temporary Jellyfin SD pilot and verify encrypted credentials, library paths and loopback listening
+- [x] Inventory and format the dedicated USB media partition as ext4
+- [x] Declare the candidate USB mount and gate Jellyfin and media directory initialization on it
 - [ ] Measure the workload and declare any needed storage mounts, swap or tuning
 - [ ] Configure Jellyfin libraries, Arr connections, Seerr, download client and indexes from declarative configuration
 - [ ] Configure Recyclarr/TRaSH baseline and Bazarr integration
