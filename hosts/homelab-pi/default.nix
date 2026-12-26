@@ -155,8 +155,8 @@ in
     after = [ "network-addresses-lo.service" ];
   };
 
-  # First boot uses LAN provisioning. Restore secrets before activating the
-  # normal host configuration, which listens only on the infrastructure IP.
+  # The provisioning image accepts key-based SSH at the current LAN address.
+  # Restore the host identity before activating the Access-only configuration.
   image.modules.sd-card = {
     sops.secrets = lib.mkForce { };
     networking.firewall.interfaces.end0.allowedTCPPorts = [ 22 ];

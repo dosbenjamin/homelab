@@ -10,7 +10,9 @@ rebuilds and recovery. Architecture and decisions live in
 
 - Hardware: Raspberry Pi 4 Model B Rev 1.1, 4 GiB RAM (3.7 GiB visible, no swap).
 - Storage: 29.7 GiB SD card; `mmcblk0p1` is a 30 MiB vfat firmware partition and
-  `mmcblk0p2` is a 29.7 GiB ext4 root filesystem mounted at `/`.
+  `mmcblk0p2` is a 29.7 GiB ext4 root filesystem mounted at `/`. The
+  post-trial inventory showed only this SD card, with 22 GiB available on
+  the root filesystem. `/var/lib` uses that same filesystem.
 - Network: `end0` Ethernet with DHCP. `192.168.0.59` observed during M1 is
   dynamic.
 - System: NixOS 26.11 (`26.11.20261223.a70507a`), Linux `6.18.70` aarch64.
@@ -50,64 +52,59 @@ contains public configuration only; the temporary LAN provisioning public key is
 in `hosts/homelab-pi/default.nix`, while private keys and secrets are never
 embedded (ADR 0006).
 
-After first boot the Pi obtains a DHCP address on `end0`. SSH provisioning uses
-the matching private key on the Mac, kept outside Git at
-`~/.ssh/homelab_pi_provisioning` and backed up separately. The Mac's separate
-nix-darwin repository provides the declarative `~/.ssh/config` alias:
-
-```sshconfig
-Host homelab-pi
-  HostName 192.168.0.59
-  User benjamin
-  IdentityFile ~/.ssh/homelab_pi_provisioning
-  IdentitiesOnly yes
-```
-
-It also provides a `nixos-rebuild` launcher that uses the homelab flake's locked
-nixpkgs and accepts `HOMELAB_DIR` (default `~/homelab`). If the DHCP address
-changes, update the alias (or configure a DHCP reservation). Check access with:
+After first boot the Pi obtains a DHCP address on `end0`. Look up the current
+lease on the router or read the address from the Pi's local console. On the Mac,
+set `pi_lan_ip` to that address. SSH provisioning uses the matching private key
+at `~/.ssh/homelab_pi_provisioning`, kept outside Git and backed up separately.
 
 ```sh
-ssh -o BatchMode=yes homelab-pi true
+pi_lan_ip='<current Pi LAN IPv4 address>'
+ssh -o BatchMode=yes -o IdentitiesOnly=yes -i "$HOME/.ssh/homelab_pi_provisioning" "benjamin@$pi_lan_ip" true
 ```
+
+The Mac's nix-darwin configuration provides a `nixos-rebuild` launcher that
+uses the homelab flake's locked nixpkgs and accepts `HOMELAB_DIR`
+(default `~/homelab`).
 
 ## Remote rebuild from the Mac
 
 `nix.settings.trusted-users = [ "@wheel" ]` in `modules/base` lets wheel
 administrators import closures with `nix-copy-closure`. Builds run through the
-Mac's configured Linux builder. From the homelab checkout:
+Mac's configured Linux builder. After the Access cutover, connect WARP on
+the enrolled Mac and run from the homelab checkout:
 
 ```sh
-nixos-rebuild switch --flake "${HOMELAB_DIR:-$HOME/homelab}#homelab-pi" --target-host homelab-pi --elevate=sudo --no-reexec
+nixos-rebuild switch --flake "${HOMELAB_DIR:-$HOME/homelab}#homelab-pi" --target-host benjamin@10.201.0.1 --elevate=sudo --no-reexec
 ```
 
-`--elevate=sudo` uses the temporary passwordless wheel sudo from M1 (revisit in
-M3). `--no-reexec` prevents the Mac client from evaluating a local `/etc/nixos`
+`--elevate=sudo` uses the passwordless wheel sudo configured for the Access administrator. `--no-reexec` prevents the Mac client from evaluating a local `/etc/nixos`
 configuration. Without it, remote `switch` and `--rollback` from the Mac
 launcher fail.
 
 Inspect generations with:
 
 ```sh
-ssh homelab-pi 'nixos-rebuild list-generations'
-ssh homelab-pi 'ls -l /nix/var/nix/profiles/system-*-link'
+ssh benjamin@10.201.0.1 'nixos-rebuild list-generations'
+ssh benjamin@10.201.0.1 'ls -l /nix/var/nix/profiles/system-*-link'
 ```
 
 ## M2 activation and rollback from the Mac
 
+This procedure applies before the Access cutover, while LAN provisioning is active.
 Run from the root of the Mac checkout containing the M2 changes. Confirm that
 the provisioning key works, the SSH connection arrives via `end0`, and
 passwordless sudo works. Record the active system and generation before activation.
 
 ```sh
-ssh -o BatchMode=yes homelab-pi 'ip -brief address show end0; echo "$SSH_CONNECTION"; sudo -n true && readlink -f /run/current-system && nixos-rebuild list-generations'
+ssh -o BatchMode=yes -o IdentitiesOnly=yes -i "$HOME/.ssh/homelab_pi_provisioning" "benjamin@$pi_lan_ip" 'ip -brief address show end0; echo "$SSH_CONNECTION"; sudo -n true && readlink -f /run/current-system && nixos-rebuild list-generations'
 ```
 
 With a way to restart the Pi locally if SSH becomes unavailable, activate the
 configuration temporarily. This leaves the previous boot configuration selected.
 
 ```sh
-nixos-rebuild test --flake "$PWD#homelab-pi" --target-host homelab-pi --elevate=sudo --no-reexec
+NIX_SSHOPTS='-o IdentitiesOnly=yes -i ~/.ssh/homelab_pi_provisioning' \
+  nixos-rebuild test --flake "$PWD#homelab-pi" --target-host "benjamin@$pi_lan_ip" --elevate=sudo --no-reexec
 ```
 
 Open a fresh SSH session, repeat the sudo check and inspect the active
@@ -116,8 +113,15 @@ If SSH becomes unavailable during this test, reboot into the previously
 selected generation.
 
 Once the checks pass, repeat the command with `switch` in place of `test`.
-Use the rollback command below, confirm that the original generation is active
-and that a fresh SSH session still has sudo, then reapply M2 with `switch`.
+For the M2 rollback rehearsal, use the same LAN address and key.
+
+```sh
+NIX_SSHOPTS='-o IdentitiesOnly=yes -i ~/.ssh/homelab_pi_provisioning' \
+  nixos-rebuild switch --rollback --target-host "benjamin@$pi_lan_ip" --elevate=sudo --no-reexec
+```
+
+Confirm that the original generation is active and that a fresh LAN SSH session
+still has sudo, then reapply M2 with `switch`.
 Record the generations and results in the roadmap before closing M2.
 
 ## One-time bootstrap for images without `trusted-users`
@@ -127,9 +131,9 @@ If a running system does not trust wheel users for remote imports yet,
 once locally from a repository archive:
 
 ```sh
-git archive HEAD | ssh homelab-pi 'rm -rf /tmp/homelab-bootstrap && mkdir -p /tmp/homelab-bootstrap && tar -xf - -C /tmp/homelab-bootstrap'
-ssh homelab-pi 'sudo nixos-rebuild switch --flake path:/tmp/homelab-bootstrap#homelab-pi'
-ssh homelab-pi 'rm -rf /tmp/homelab-bootstrap'
+git archive HEAD | ssh -o IdentitiesOnly=yes -i "$HOME/.ssh/homelab_pi_provisioning" "benjamin@$pi_lan_ip" 'rm -rf /tmp/homelab-bootstrap && mkdir -p /tmp/homelab-bootstrap && tar -xf - -C /tmp/homelab-bootstrap'
+ssh -o IdentitiesOnly=yes -i "$HOME/.ssh/homelab_pi_provisioning" "benjamin@$pi_lan_ip" 'sudo nixos-rebuild switch --flake path:/tmp/homelab-bootstrap#homelab-pi'
+ssh -o IdentitiesOnly=yes -i "$HOME/.ssh/homelab_pi_provisioning" "benjamin@$pi_lan_ip" 'rm -rf /tmp/homelab-bootstrap'
 ```
 
 Images built from the current flake already include `trusted-users`, so this
@@ -138,10 +142,12 @@ flake inputs.
 
 ## Rollback
 
-Switch the running system to the previous generation from the Mac:
+After the Access cutover, connect WARP on the Mac and switch to the previous
+generation through Access. If that generation predates Access SSH, arrange
+local access before rolling back.
 
 ```sh
-nixos-rebuild switch --rollback --target-host homelab-pi --elevate=sudo --no-reexec
+nixos-rebuild switch --rollback --target-host benjamin@10.201.0.1 --elevate=sudo --no-reexec
 ```
 
 or locally on the Pi:
@@ -150,7 +156,8 @@ or locally on the Pi:
 sudo nixos-rebuild switch --rollback
 ```
 
-Verify with `nixos-rebuild list-generations`; SSH remains reachable. NixOS
+Verify with `nixos-rebuild list-generations` and open a fresh SSH session using
+the access path configured in the selected generation. NixOS
 generations roll back the system closure only, not application state or media.
 
 ## Recovery
@@ -203,11 +210,13 @@ If the key already exists, read its public recipient with the last command.
 `age-keygen -o` refuses to overwrite an existing identity. Record the
 `age1…` recipient for the future `.sops.yaml` creation rule.
 
-On the Mac, pipe the key over the trusted provisioning connection into
-`age -p` and store the passphrase separately.
+On the Mac, pipe the key into `age -p` and store the passphrase separately.
+Use the Access target below once enrolled and connected to WARP. During initial
+LAN provisioning, use `"benjamin@$pi_lan_ip"` with the explicit key options
+from the first-boot SSH check.
 
 ```sh
-ssh -T homelab-pi 'sudo -n cat /var/lib/sops-nix/age-key.txt' |
+ssh -T benjamin@10.201.0.1 'sudo -n cat /var/lib/sops-nix/age-key.txt' |
   age -p -o "$HOME/homelab-pi.agekey.age"
 ```
 
@@ -219,8 +228,8 @@ age -d "$backup_file" |
   age-keygen -y
 ```
 
-After a reinstall, restore the verified backup over the available trusted LAN
-provisioning path before activating a generation with declared secrets. Confirm
+After a reinstall, set `pi_lan_ip` to the current DHCP address and restore
+the verified backup over the trusted LAN provisioning path before activating a generation with declared secrets. Confirm
 that the backup decrypts to the recorded public recipient first. The remote
 shell refuses to overwrite an existing identity. Run from the Mac in a
 `bash` or `zsh` shell with the pinned age tools available.
@@ -230,7 +239,7 @@ shell refuses to overwrite an existing identity. Run from the Mac in a
   set -e
   set -o pipefail
   age -d "$backup_file" |
-    ssh -T homelab-pi "sudo -n sh -c 'set -C; umask 077; install -d -o root -g root -m 0700 /var/lib/sops-nix && cat > /var/lib/sops-nix/age-key.txt'"
+    ssh -T -o IdentitiesOnly=yes -i "$HOME/.ssh/homelab_pi_provisioning" "benjamin@$pi_lan_ip" "sudo -n sh -c 'set -C; umask 077; install -d -o root -g root -m 0700 /var/lib/sops-nix && cat > /var/lib/sops-nix/age-key.txt'"
 )
 ```
 
@@ -253,10 +262,10 @@ the encrypted web tunnel token through sops-nix and passes it to
 before activating that generation on a fresh install.
 
 After a temporary activation from the Mac, check the service and its runtime
-secret over LAN SSH without printing the token:
+secret over Access SSH from the enrolled Mac without printing the token:
 
 ```sh
-ssh homelab-pi 'sudo -n test -s /run/secrets/cloudflared-web-token && systemctl is-active cloudflared-web.service'
+ssh benjamin@10.201.0.1 'sudo -n test -s /run/secrets/cloudflared-web-token && systemctl is-active cloudflared-web.service'
 ```
 
 Confirm that the tunnel shows a healthy connector in the Cloudflare dashboard.

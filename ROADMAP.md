@@ -6,11 +6,11 @@ This file is the resumable source of truth for delivery status. Architecture and
 
 ## Resume here
 
-- Current milestone: M3 — Secrets and private remote access (in progress)
-- Current task: prepare the local Nixflix compatibility spike from [ADR 0002](docs/decisions/0002-media-stack-orchestration.md).
-- Blockers: private routes for actual web services and Jellyfin throughput require an application to test.
-- Next action: run the local ARM64/NixOS 26.11 compatibility spike. The spike does not require Pi deployment.
-- Last validation: ARM64 flake checks, host build and SD image evaluation passed. The Mac reached the private HTTP test page and SSH timed out on the temporary web route before removal. With persistent Access-only SSH, a fresh session returned `0` for sudo, the active generation matched the boot profile, and Cloudflare logged an allowed Infrastructure event for `Homelab Pi` on 2026-12-26. LAN SSH was unreachable during the cutover test.
+- Current milestones: M3 — Secrets and private remote access, and M4 — Declarative media stack.
+- Current task: prepare the permanent SD media configuration after the private Jellyfin pilot.
+- Blockers: the pilot is running in a temporary generation. Physical SSH recovery, the scoped indexer and USB 3 HDD migration remain open.
+- Next action: prepare the permanent SD configuration and verify the physical recovery path before persistent activation.
+- Last validation: Safari played Big Buck Bunny in Direct Play over WARP, and a complete 60 MB stream averaged 13.6 Mbit/s. TCP 22 timed out at the web address, and Access SSH worked separately.
 
 ## Milestones
 
@@ -34,7 +34,7 @@ Status: Done (2026-12-25)
 
 Outcome: the Raspberry Pi runs NixOS with a reproducible, verified installation
 path, routine remote rebuild/rollback and temporary key-based provisioning
-access on the private network. Procedures are in
+access at its LAN DHCP address. Procedures are in
 [docs/installation-and-recovery.md](docs/installation-and-recovery.md).
 
 - [x] Complete host inventory — Raspberry Pi 4 Model B Rev 1.1, 4 GiB RAM (3.7 GiB visible, no swap), 29.7 GiB SD card (`mmcblk0p1` 30 MiB vfat firmware, `mmcblk0p2` 29.7 GiB ext4 root), `end0` Ethernet DHCP, NixOS 26.11/Linux 6.18.70
@@ -88,25 +88,34 @@ Outcome: sops-nix/age is operational and the homelab is reachable privately thro
 - [x] Verify routing and CIDR overlap for the temporary web destination from the enrolled Mac
 - [x] Retrieve a private HTTP page over WARP, verify SSH is unreachable on that route, and remove the temporary route
 - [x] Select dedicated Pi tunnels for web and Access for Infrastructure and record the design
-- [ ] Configure `cloudflared` and narrowly scoped private route(s) for web panels and pages only, with encrypted credentials
+- [x] Configure the encrypted web connector and exact Jellyfin private CIDR route
 - [x] Activate Access-only SSH with a separate infrastructure target and remove the temporary key from the normal generation
 - [x] Verify Access audit logging for a successful SSH session
-- [ ] Validate access from one enrolled device without opening public ports
-- [ ] Decide how Jellyfin remote video is handled after measuring the private path
+- [x] Validate Jellyfin access and playback from one enrolled device and confirm SSH is unreachable on the web address
+- [x] Allow remote Direct Play through the private route for the tested profile, with LAN playback preferred ([ADR 0004](docs/decisions/0004-private-remote-access.md#jellyfin-web-pilot))
+- [ ] Verify the physical SSH recovery procedure
 
 Done when: secrets decrypt only on the host, a test device reaches the web panels and pages over WARP without broad LAN exposure, public hostnames or inbound ports, and SSH administration has been tested. The recovery procedure is documented in [installation and recovery](docs/installation-and-recovery.md).
 
 ### M4 — Declarative media stack
 
-Status: Not started
+Status: In progress (Nixflix selected)
 
 Depends on: M2, M3
 
 Outcome: Jellyfin, Radarr, Sonarr, Prowlarr, Seerr, Bazarr, Recyclarr and an authorized download client are installed and interconnected from Git.
 
-- [ ] Time-box the Nixflix aarch64/NixOS 26.11 compatibility spike from ADR 0002
-- [ ] Accept or reject Nixflix and record the result; use native modules plus a thin reconciliation layer if needed
-- [ ] Define storage layout, service users/groups and permissions
+- [x] Evaluate and build the Nixflix stack with native Bazarr on aarch64/NixOS 26.11 ([ADR 0002](docs/decisions/0002-media-stack-orchestration.md#compatibility-spike-2026-12-26))
+- [x] Run the temporary Pi trial and verify initial API wiring, service readiness and rollback ([results](docs/decisions/0002-media-stack-orchestration.md#temporary-pi-trial))
+- [x] Create an encrypted backup of the stopped Pi test stack and Recyclarr state
+- [x] Start the stack on an isolated restored copy and verify API wiring and rollback
+- [x] Verify an authorized download, Seerr-to-Radarr request, manual Radarr import and Jellyfin original-stream delivery
+- [ ] Verify API wiring immediately after an in-place restart and an automated authorized acquisition through a scoped indexer
+- [x] Verify the confined Jellyfin bootstrap helper on the Pi with existing and clean state
+- [x] Adopt the pinned Nixflix revision with native Bazarr and record the confinement decision in ADR 0002
+- [x] Define the SD pilot storage layout and the migration boundary for the USB 3 HDD
+- [ ] Apply the storage paths and verify service users, groups and permissions across the full stack
+- [x] Activate the temporary Jellyfin SD pilot and verify encrypted credentials, library paths and loopback listening
 - [ ] Measure the workload and declare any needed storage mounts, swap or tuning
 - [ ] Configure Jellyfin libraries, Arr connections, Seerr, download client and indexes from declarative configuration
 - [ ] Configure Recyclarr/TRaSH baseline and Bazarr integration

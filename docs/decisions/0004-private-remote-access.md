@@ -22,7 +22,7 @@ Use private-by-default remote access through the existing Cloudflare Zero Trust 
 - Audit existing routes and tunnels before adding anything; avoid CIDR overlap and document Cloudflare-side changes.
 - WARP enrollment, identity and device revocation are part of the security boundary. Keep application authentication enabled and use Gateway or Access policies where they add value.
 - Use Access for Infrastructure for privileged SSH and supported infrastructure targets. Administrators connect through the Cloudflare One Client; Access policies use the existing identity provider, with MFA and device posture where available. The target trusts the Cloudflare SSH CA and issues short-lived certificates, with audit logging.
-- The installed system accepts SSH only via Access for Infrastructure. The SD-card provisioning image retains the temporary LAN key to bootstrap an empty card and restore the host identity.
+- The installed system accepts SSH only via Access for Infrastructure. The SD-card provisioning image retains the temporary LAN key to bootstrap an empty card and restore the host identity over SSH to the Pi's current LAN address.
 - Physical recovery uses a local boot rollback or a fresh provisioning image and restoration of the host identity. A dedicated LAN recovery key is unnecessary for this design. The physical recovery procedure still needs a live test.
 - No inbound ports or public hostnames are opened by default.
 - Resolve the address model during host setup: a CIDR route requires a private listening address or local reverse proxy; hostname routing may allow loopback-only services if the required Cloudflare features are available.
@@ -51,6 +51,24 @@ CA on this address and disables static key authentication and forwarding there.
 The normal generation listens only on this address. Configure the Access
 application for SSH on port 22, with the intended administrator identity and
 Unix user `benjamin`.
+
+## Jellyfin web pilot
+
+The enrolled Mac's WARP profile forwards the `internal` suffix to its
+local DNS resolver. To keep the shared DNS profile intact, the pilot uses
+a dedicated `10.201.0.2/32` route on `Homelab Pi Web`. The operator
+checked that no existing route or split-tunnel exclusion covers this IP.
+The pilot binds `10.201.0.2` to loopback and uses firewall rules limiting
+traffic to the local Jellyfin HTTP service on TCP 8096. The existing
+Access infrastructure IP remains dedicated to SSH. The route was added to `Homelab Pi Web` in the default virtual network.
+The enrolled Mac retrieved Jellyfin's server information, authenticated and
+played the approved sample over WARP. A connection to TCP 22 on the web
+address timed out. Jellyfin reported Direct Play for Safari. A complete
+59,960,101-byte original stream from the Mac over WARP returned HTTP 200 in
+35.375 seconds, averaging 13.6 Mbit/s. Use the private web route for remote
+Direct Play with the tested H.264/AAC profile. Prefer LAN playback when
+available. This single-client result does not establish capacity for higher
+bitrates, concurrent streams or other clients.
 
 ## Consequences
 

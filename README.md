@@ -6,7 +6,16 @@ The first use case is an automated media center (Jellyfin, the Arr applications,
 
 ## Status
 
-The repository contains the initial `homelab-pi` host configuration for a Raspberry Pi 4 Model B Rev 1.1 (4 GiB RAM, SD-card boot, `end0` Ethernet DHCP). The configured image has been built, flashed and booted, temporary LAN SSH provisioning access is verified, and remote NixOS rebuilds from the Mac with generation rollback are verified. The M2 host baseline declares a default-deny firewall, `end0`-only temporary SSH with hardening, a locked admin password and no speculative storage or tuning; the baseline is active on the Pi and rollback has been verified. No service is deployed yet; storage layout is recorded (29.7 GiB SD card) and hardware-specific tuning decisions remain open. See [docs/installation-and-recovery.md](docs/installation-and-recovery.md) for installation and recovery procedures.
+The Raspberry Pi 4 runs NixOS from a 29.7 GiB SD card with Ethernet DHCP on
+`end0`. Remote rebuilds and generation rollback have been verified. Routine
+administration uses Cloudflare Access for Infrastructure from an enrolled
+WARP client. The provisioning image uses direct SSH to the Pi's current LAN
+address with a dedicated key. See the [installation and recovery procedure](docs/installation-and-recovery.md).
+
+The Pi's encrypted tunnel credentials are managed with sops-nix. Private web
+routing for media applications is pending. The temporary Nixflix test
+configuration builds on ARM64 and is awaiting runtime checks on the Pi.
+See the [roadmap](ROADMAP.md).
 
 ## Direction
 
@@ -76,4 +85,4 @@ Building an `aarch64-linux` image on macOS requires a configured Linux builder (
 
 ## Secrets
 
-Never commit plaintext credentials, private keys or tokens. The Pi configuration includes sops-nix. The first encrypted manifest in `secrets/` holds the web tunnel token. See the [age identity and recovery procedure](docs/installation-and-recovery.md#age-identities-and-recovery).
+Never commit plaintext credentials, private keys or tokens. The Pi configuration includes sops-nix. The manifests in `secrets/` hold the web and infrastructure tunnel tokens. See the [age identity and recovery procedure](docs/installation-and-recovery.md#age-identities-and-recovery).

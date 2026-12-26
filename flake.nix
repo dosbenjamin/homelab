@@ -4,6 +4,12 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
 
+    nixflix = {
+      url = "github:kiriwalawren/nixflix/0806252ef6240012edcdbbe673993e6810b6e607";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.treefmt-nix.follows = "treefmt-nix";
+    };
+
     sops-nix = {
       url = "github:Mic92/sops-nix";
       inputs.nixpkgs.follows = "nixpkgs";
@@ -19,6 +25,7 @@
     {
       self,
       nixpkgs,
+      nixflix,
       sops-nix,
       treefmt-nix,
     }:
@@ -59,6 +66,20 @@
           self.nixosModules.base
           sops-nix.nixosModules.sops
           ./hosts/homelab-pi
+        ];
+      };
+
+      nixosConfigurations.homelab-pi-nixflix-test = self.nixosConfigurations.homelab-pi.extendModules {
+        modules = [
+          nixflix.nixosModules.default
+          ./hosts/homelab-pi/nixflix-test.nix
+        ];
+      };
+
+      nixosConfigurations.homelab-pi-jellyfin-pilot = self.nixosConfigurations.homelab-pi.extendModules {
+        modules = [
+          nixflix.nixosModules.default
+          ./hosts/homelab-pi/jellyfin-pilot.nix
         ];
       };
 
