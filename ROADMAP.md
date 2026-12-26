@@ -7,9 +7,9 @@ This file is the resumable source of truth for delivery status. Architecture and
 ## Resume here
 
 - Current milestones: M3 — Secrets and private remote access, and M4 — Declarative media stack.
-- Current task: prepare the first private Jellyfin route through the dedicated web tunnel. See [ADR 0004](docs/decisions/0004-private-remote-access.md).
-- Blockers: the enrolled Mac profile sends `internal` to Local Domain Fallback. Keep the shared DNS profile intact. The scoped indexer and USB 3 HDD migration remain open.
-- Next action: check for overlap and WARP exclusions for a dedicated Jellyfin /32 before preparing the pilot route.
+- Current task: validate the dedicated Jellyfin loopback address, then test the private web tunnel route. See [ADR 0004](docs/decisions/0004-private-remote-access.md).
+- Blockers: the loopback binding and WARP access for the pilot /32 need runtime validation. The scoped indexer and USB 3 HDD migration remain open.
+- Next action: verify `10.201.0.2:8096` from the Pi, then add the exact route to the web tunnel after approval. No route or WARP exclusion covers the address.
 - Last validation: the Jellyfin SD pilot decrypted both sops secrets on the Pi. The API key returned both libraries at the declared paths, the admin password authenticated, and TCP 8096 listened only on loopback. No units failed. The web tunnel is healthy and Gateway TCP proxying is enabled.
 
 ## Milestones

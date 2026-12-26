@@ -92,14 +92,29 @@ ssh benjamin@10.201.0.1 '
 ```
 
 Check the local authenticated Jellyfin API, both library paths and the
-loopback listener before preparing a private web route. Use the recorded
+loopback listeners before enabling the private web route. Use the recorded
 baseline system path for rollback. Keep the pilot password on the trusted
 client and avoid copying either decrypted value into logs or chat.
 
 The Pi pilot authenticated the admin password and used the API key to list
-Movies and Shows at their declared paths. The actual TCP listener was
-`127.0.0.1:8096`. The next check is the dedicated web tunnel route described
-in [ADR 0004](decisions/0004-private-remote-access.md).
+Movies and Shows at their declared paths. The initial TCP listener was `127.0.0.1:8096`. The web route trial adds
+`10.201.0.2:8096` on loopback. Before adding the Cloudflare route, confirm
+that OpenSSH still works over Access, and test the Jellyfin endpoint from
+the Pi itself.
+
+```sh
+ssh benjamin@10.201.0.1 '
+  ss -ltn "sport = :8096"
+  /nix/store/8mwldyl5zxq9vp2db3dpfwdajb0wbypg-curl-8.23.0-bin/bin/curl \
+    -fsS --max-time 10 --noproxy "*" http://10.201.0.2:8096/System/Info/Public
+'
+```
+
+Cloudflare-side setup is external to the flake. The proposed trial route
+is `10.201.0.2/32` on `Homelab Pi Web`. Verify WARP reachability using
+`/System/Info/Public` first, then verify the web login and playback from one
+enrolled client. Remove the trial route if reverting the pilot.
+See [ADR 0004](decisions/0004-private-remote-access.md#jellyfin-web-pilot).
 
 ## Authorized-media workflow
 

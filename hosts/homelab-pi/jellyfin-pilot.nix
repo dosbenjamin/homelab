@@ -5,6 +5,8 @@
   ...
 }:
 let
+  webAddress = "10.201.0.2";
+  webPort = toString config.nixflix.jellyfin.network.internalHttpPort;
   dataRoot = "/srv/homelab-media";
   secretsFile = ../../secrets/jellyfin-pilot.json;
   inherit (config.sops) secrets;
@@ -37,7 +39,10 @@ in
         jellyfin = {
           enable = true;
           openFirewall = false;
-          network.localNetworkAddresses = [ "127.0.0.1" ];
+          network.localNetworkAddresses = [
+            "127.0.0.1"
+            webAddress
+          ];
           apiKey._secret = secrets.media-jellyfin-api.path;
           users.admin = {
             password._secret = secrets.media-jellyfin-admin.path;
@@ -54,6 +59,32 @@ in
             };
           };
         };
+      };
+
+      networking.interfaces.lo.ipv4.addresses = [
+        {
+          address = webAddress;
+          prefixLength = 32;
+        }
+      ];
+
+      # The connector is local. Accept Jellyfin connections and their replies
+      # on loopback before dropping other traffic to the pilot address.
+      networking.firewall.extraCommands = ''
+        iptables -I nixos-fw 1 -d ${webAddress} -j DROP
+        iptables -I nixos-fw 1 -i lo -d ${webAddress} -p tcp --sport ${webPort} -m conntrack --ctstate ESTABLISHED -j ACCEPT
+        iptables -I nixos-fw 1 -i lo -d ${webAddress} -p tcp --dport ${webPort} -j ACCEPT
+      '';
+
+      systemd.services.jellyfin = {
+        after = [
+          "network-addresses-lo.service"
+          "firewall.service"
+        ];
+        requires = [
+          "network-addresses-lo.service"
+          "firewall.service"
+        ];
       };
 
       systemd.tmpfiles.settings."10-homelab-media" =

@@ -52,6 +52,17 @@ The normal generation listens only on this address. Configure the Access
 application for SSH on port 22, with the intended administrator identity and
 Unix user `benjamin`.
 
+## Jellyfin web pilot
+
+The enrolled Mac's WARP profile forwards the `internal` suffix to its
+local DNS resolver. To keep the shared DNS profile intact, the pilot uses
+a dedicated `10.201.0.2/32` route on `Homelab Pi Web`. The operator
+checked that no existing route or split-tunnel exclusion covers this IP.
+The pilot binds `10.201.0.2` to loopback and uses firewall rules limiting
+traffic to the local Jellyfin HTTP service on TCP 8096. The existing
+Access infrastructure IP remains dedicated to SSH. Cloudflare route
+activation and WARP validation are tracked in the roadmap.
+
 ## Consequences
 
 - No public attack surface is created for private services, and access is tied to enrolled devices.
