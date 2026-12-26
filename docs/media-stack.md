@@ -96,8 +96,9 @@ the NixOS module and the same persistent state root.
 
 All web interfaces bind to loopback; no Nixflix reverse proxy or open firewall
 port is declared. Bazarr is explicitly bound to `127.0.0.1` instead of its
-upstream wildcard default. The Jellyfin private route remains the only remote
-web endpoint configured on the Pi. qBittorrent is loopback-only and uses
+upstream wildcard default. Jellyfin listens on the dedicated loopback address
+`10.201.0.2:8096` and Seerr on `10.201.0.3:5055`; the other web interfaces
+remain loopback-only. qBittorrent is loopback-only and uses
 `LocalHostAuth = false` for the Arr integration as in the validated trial;
 exposing its UI or adding a browser password remains a hardening item.
 
@@ -195,6 +196,31 @@ targets (`jellyfin`, `radarr`, `sonarr`, `prowlarr`, `qbittorrent`, `seerr`,
   preferences service reports the settings are already configured on restart.
 - The operator confirmed the browser rendering after a hard refresh was
   correct; no visual defects were reported.
+
+## Seerr private route
+
+Seerr binds to the dedicated loopback address `10.201.0.3` on TCP 5055. The Pi
+exposes only that address and port to the local connector through the firewall,
+matching the Jellyfin web route in [ADR 0004](decisions/0004-private-remote-access.md#seerr-web-route).
+Reaching it requires the `10.201.0.3/32` private route on the `Homelab Pi`
+tunnel and in the WARP split tunnel, which are managed in the Cloudflare control
+plane by the operator.
+
+Deployed on 2026-12-26 as generation 14
+(`/nix/store/8c3mz4w63b52v97dcqyjlmgnm44jb55y-nixos-system-homelab-pi-26.11.20261223.a70507a`)
+while the booted system remained generation 13
+(`/nix/store/5836asf4xmbzdkypxpcsracnb16if31p-nixos-system-homelab-pi-26.11.20261223.a70507a`).
+After the operator added the Cloudflare route and WARP entry:
+
+- `seerr.service` and `seerr-ready.target` are active and Seerr logs
+  `Server ready on 10.201.0.3 port 5055`; `127.0.0.1:5055` no longer listens.
+- The firewall accepts only loopback traffic to `10.201.0.3:5055` and replies;
+  the remaining traffic to that address is dropped.
+- From the enrolled Mac with WARP, `http://10.201.0.3:5055/api/v1/settings/public`
+  returned HTTP 200; TCP 22 and 8096 on `10.201.0.3` timed out, while Jellyfin
+  on `10.201.0.2:8096` still returned HTTP 200.
+- All readiness targets, `cloudflared-homelab-pi.service`, `sshd.service`,
+  `bazarr.service` and `firewall.service` were active with no failed units.
 
 ## Encrypted credentials
 

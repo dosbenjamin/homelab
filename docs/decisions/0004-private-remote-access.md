@@ -72,6 +72,26 @@ Direct Play with the tested H.264/AAC profile. Prefer LAN playback when
 available. This single-client result does not establish capacity for higher
 bitrates, concurrent streams or other clients.
 
+## Seerr web route
+
+Seerr uses the same dedicated-address pattern on the next free private address,
+`10.201.0.3/32`, bound to loopback. The Pi firewall accepts only loopback
+traffic to Seerr's TCP 5055 port on that address and drops the rest. The
+matching private route belongs to `Homelab Pi` and is added to the WARP split
+tunnel by the operator in the Cloudflare control plane. No broad LAN route is
+added. The NixOS side lives in `hosts/homelab-pi/media.nix`.
+
+Deployed on 2026-12-26 as generation 14
+(`/nix/store/8c3mz4w63b52v97dcqyjlmgnm44jb55y-nixos-system-homelab-pi-26.11.20261223.a70507a`).
+`seerr.service` listens only on `10.201.0.3:5055`, `127.0.0.1:5055` is closed,
+and the firewall rules accept only loopback traffic to TCP 5055 on that
+address. From the enrolled Mac with WARP, Seerr's public settings API returned
+HTTP 200 over `10.201.0.3:5055`; TCP 22 and 8096 on `10.201.0.3` timed out,
+while Jellyfin remained reachable on `10.201.0.2:8096`. Generation 13
+(`/nix/store/5836asf4xmbzdkypxpcsracnb16if31p-nixos-system-homelab-pi-26.11.20261223.a70507a`)
+remains the booted and rollback generation until a reboot. See the
+[media stack route notes](../media-stack.md#seerr-private-route).
+
 ## Consequences
 
 - No public attack surface is created for private services, and access is tied to enrolled devices.
