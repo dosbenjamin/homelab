@@ -212,7 +212,7 @@ the new configuration is accepted.
 `homelab-pi-media` was built from the pinned flake, copied across Access SSH
 and activated through a detached transient unit because it replaces the
 connector with `cloudflared-homelab-pi`. The active and boot system paths are
-`/nix/store/0y282rmy6s68r170n9375pdgnryq4x59-nixos-system-homelab-pi-26.11.20261223.a70507a`.
+`/nix/store/an3vpgy645n07bzba81x55q9qq3m5pmh-nixos-system-homelab-pi-26.11.20261223.a70507a`.
 The new connector is active, the legacy `cloudflared-ssh` unit is inactive, all
 readiness targets are active and systemd reported zero failed units.
 
