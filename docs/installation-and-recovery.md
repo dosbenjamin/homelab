@@ -156,9 +156,13 @@ or locally on the Pi:
 sudo nixos-rebuild switch --rollback
 ```
 
-Verify with `nixos-rebuild list-generations` and open a fresh SSH session using
-the access path configured in the selected generation. NixOS
-generations roll back the system closure only, not application state or media.
+When a switch changes the Cloudflare connector that carries the active SSH
+session, run the activation from a detached transient systemd unit (for
+example with `systemd-run --no-block`) so session loss cannot interrupt it,
+then reconnect and verify. Verify with `nixos-rebuild list-generations` and
+open a fresh SSH session using the access path configured in the selected
+generation. NixOS generations roll back the system closure only, not
+application state or media.
 
 ## Recovery
 
@@ -254,23 +258,29 @@ the new recipient. If the old private identity may have been exposed, rotate
 the affected credentials and encrypt the replacements using a new SOPS data
 key and the new recipient.
 
-## Verify the web tunnel connector
+## Verify the Homelab Pi tunnel connector
 
 The SD-card image uses LAN provisioning. The normal host generation installs
-the encrypted web tunnel token through sops-nix and passes it to
-`cloudflared-web.service` via a systemd credential. Restore the Pi identity
+the encrypted `Homelab Pi` token through sops-nix and passes it to
+`cloudflared-homelab-pi.service` via a systemd credential. Restore the Pi identity
 before activating that generation on a fresh install.
 
 After a temporary activation from the Mac, check the service and its runtime
 secret over Access SSH from the enrolled Mac without printing the token:
 
 ```sh
-ssh benjamin@10.201.0.1 'sudo -n test -s /run/secrets/cloudflared-web-token && systemctl is-active cloudflared-web.service'
+ssh benjamin@10.201.0.1 'sudo -n test -s /run/secrets/cloudflared-homelab-pi-token && systemctl is-active cloudflared-homelab-pi.service'
 ```
 
 Confirm that the tunnel shows a healthy connector in the Cloudflare dashboard.
-Verify the connector before adding any private web route. See
+After activation, verify a fresh Access SSH session and Jellyfin over WARP.
+Confirm that the shared connector is the only active `cloudflared-*.service`. See
 [ADR 0004](decisions/0004-private-remote-access.md).
+
+If activation restarts the shared connector, the SSH session running
+`nixos-rebuild` can disconnect while activation continues on the Pi. In the
+consolidation test, a fresh Access session confirmed the requested active
+generation and the unchanged boot profile after the connector returned.
 
 ## Verify SSH through Access for Infrastructure
 

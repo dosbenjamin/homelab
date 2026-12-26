@@ -16,26 +16,11 @@
 }:
 let
   infrastructureAddress = "10.201.0.1";
-  infrastructureEnabled = config.sops.secrets ? cloudflared-ssh-token;
+  infrastructureEnabled = config.sops.secrets ? cloudflared-homelab-pi-token;
   infrastructureCA = pkgs.writeText "cloudflare-infrastructure-ca.pub" ''
     ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBFtBfbPegfkA+ze2MhEU0fGyQCd/qVy3me/WccAF6DuRewwajEdZgYjb0U+ICC02TU6aKQ2hLUqiKG5Gfq30o5Q= open-ssh-ca@cloudflareaccess.org
   '';
 
-  cloudflaredService =
-    secret: description:
-    lib.mkIf (builtins.hasAttr secret config.sops.secrets) {
-      inherit description;
-      wantedBy = [ "multi-user.target" ];
-      wants = [ "network-online.target" ];
-      after = [ "network-online.target" ];
-      serviceConfig = {
-        DynamicUser = true;
-        LoadCredential = "tunnel-token:${config.sops.secrets.${secret}.path}";
-        ExecStart = "${lib.getExe pkgs.cloudflared} tunnel --no-autoupdate run --token-file %d/tunnel-token";
-        Restart = "on-failure";
-        RestartSec = "5s";
-      };
-    };
 in
 {
   system.stateVersion = "26.11";
@@ -122,33 +107,34 @@ in
   };
   sops.gnupg.sshKeyPaths = [ ];
 
-  sops.secrets.cloudflared-web-token = {
-    sopsFile = ../../secrets/cloudflared-web.json;
+  sops.secrets.cloudflared-homelab-pi-token = {
+    sopsFile = ../../secrets/cloudflared-homelab-pi.json;
     format = "binary";
-    restartUnits = [ "cloudflared-web.service" ];
+    restartUnits = [ "cloudflared-homelab-pi.service" ];
   };
 
-  sops.secrets.cloudflared-ssh-token = {
-    sopsFile = ../../secrets/cloudflared-ssh.json;
-    format = "binary";
-    restartUnits = [ "cloudflared-ssh.service" ];
+  systemd.services.cloudflared-homelab-pi = lib.mkIf infrastructureEnabled {
+    description = "Cloudflare Tunnel for homelab private web and administration";
+    wantedBy = [ "multi-user.target" ];
+    wants = [ "network-online.target" ];
+    # Pull in the address even when network.target is already active.
+    requires = [
+      "network-addresses-lo.service"
+      "firewall.service"
+    ];
+    after = [
+      "network-online.target"
+      "network-addresses-lo.service"
+      "firewall.service"
+    ];
+    serviceConfig = {
+      DynamicUser = true;
+      LoadCredential = "tunnel-token:${config.sops.secrets.cloudflared-homelab-pi-token.path}";
+      ExecStart = "${lib.getExe pkgs.cloudflared} tunnel --no-autoupdate run --token-file %d/tunnel-token";
+      Restart = "on-failure";
+      RestartSec = "5s";
+    };
   };
-
-  systemd.services.cloudflared-web = cloudflaredService "cloudflared-web-token" "Cloudflare Tunnel for homelab web services";
-  systemd.services.cloudflared-ssh = lib.mkMerge [
-    (cloudflaredService "cloudflared-ssh-token" "Cloudflare Tunnel for homelab SSH administration")
-    (lib.mkIf infrastructureEnabled {
-      # Pull in the address even when network.target is already active.
-      requires = [
-        "network-addresses-lo.service"
-        "firewall.service"
-      ];
-      after = [
-        "network-addresses-lo.service"
-        "firewall.service"
-      ];
-    })
-  ];
 
   systemd.services.sshd = lib.mkIf infrastructureEnabled {
     requires = [ "network-addresses-lo.service" ];

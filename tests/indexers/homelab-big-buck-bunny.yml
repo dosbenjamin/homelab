@@ -1,0 +1,60 @@
+---
+id: homelab-big-buck-bunny
+name: Homelab Big Buck Bunny
+description: One reviewed CC BY 3.0 movie for the Homelab acquisition test.
+language: en-US
+type: public
+encoding: UTF-8
+links:
+  - https://archive.org/
+
+caps:
+  categorymappings:
+    - {id: movies, cat: Movies, desc: Movies}
+  modes:
+    search: [q]
+    movie-search: [q]
+
+settings: []
+
+search:
+  paths:
+    - path: advancedsearch.php
+      response:
+        type: json
+
+  inputs:
+    q: 'identifier:satplus-big-buck-bunny-2008 AND mediatype:movies AND format:("Archive BitTorrent")'
+    fl[]: identifier,mediatype,item_size,publicdate
+    rows: 1
+    output: json
+
+  headers:
+    # Archive.org tarpits the default Prowlarr user agent. Identify this
+    # scoped test fixture explicitly instead.
+    User-Agent: ["HomelabAcquisition/1.0"]
+
+  rows:
+    selector: response.docs:has(identifier:contains(satplus-big-buck-bunny-2008))
+    filters:
+      - name: andmatch
+
+  fields:
+    category:
+      selector: mediatype
+    title:
+      text: Big Buck Bunny 2008 1080p WEB H264
+    details:
+      text: details/satplus-big-buck-bunny-2008
+    download:
+      text: download/satplus-big-buck-bunny-2008/satplus-big-buck-bunny-2008_archive.torrent
+    date:
+      selector: publicdate
+    size:
+      selector: item_size
+    seeders:
+      # Archive search provides no live peer count. This mirrors the upstream
+      # indexer's placeholder. Completion must be checked in qBittorrent.
+      text: 1
+    leechers:
+      text: 1

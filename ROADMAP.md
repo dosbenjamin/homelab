@@ -7,10 +7,18 @@ This file is the resumable source of truth for delivery status. Architecture and
 ## Resume here
 
 - Current milestones: M3 — Secrets and private remote access, and M4 — Declarative media stack.
-- Current task: prepare the permanent SD media configuration after the private Jellyfin pilot.
-- Blockers: the pilot is running in a temporary generation. Physical SSH recovery, the scoped indexer and USB 3 HDD migration remain open.
-- Next action: prepare the permanent SD configuration and verify the physical recovery path before persistent activation.
-- Last validation: Safari played Big Buck Bunny in Direct Play over WARP, and a complete 60 MB stream averaged 13.6 Mbit/s. TCP 22 timed out at the web address, and Access SSH worked separately.
+- Current task: carry the validated Nixflix acquisition path into the declarative media configuration. See the [acquisition trial](docs/nixflix-pi-test.md#pi-acquisition-trial-results) and [ADR 0004](docs/decisions/0004-private-remote-access.md).
+- Blockers: physical recovery still needs a live check. Neither extended SMART test completed through the current USB enclosure.
+- Next action: arrange the physical recovery test, verify an extended SMART test with a connection that supports it before USB migration, and continue M4 with storage paths and service permissions, workload measurement, and declarative Arr, Seerr, Recyclarr and Bazarr configuration.
+- Last validation: `./scripts/validate.sh` passed on macOS (flake checks; Linux-only checks skipped), including evaluation of the rebuilt acquisition fixture; the aarch64-linux formatting check passed on the Linux builder. The live trial verified automatic Seerr-to-Jellyfin discovery and an in-place restart, then restored the previous baseline and verified fresh Access SSH, sudo and no failed units.
+- Storage preflight: ext4 reports clean and never mounted, the USB link negotiated 5 Gbit/s, and SMART showed no reallocated, pending or uncorrectable sectors. The drive reported 56,616 power-on hours. See the [migration procedure](docs/nixflix-pi-test.md#usb-media-migration) for the extended test and mount settings.
+- USB candidate validation: the flake evaluated and the ARM64 closure, formatting checks and base-module check built successfully. The USB closure also rebuilt with the renamed connector and has not been activated on the Pi.
+- Playback validation: the operator reported smooth playback of Big Buck Bunny from the enrolled client, and Jellyfin reported `DirectPlay` for the live session.
+- Tunnel consolidation validation: `nixos-rebuild test` activated the single-connector generation on the Pi. The connector restart interrupted the deployment's SSH session. A fresh Access SSH session then verified the active system, unchanged boot profile, working sudo, absent legacy connector and no failed units. Jellyfin health over WARP passed.
+- Tunnel secrets: the active test generation exposes only the shared tunnel token. The obsolete web tunnel manifest was removed from the working tree.
+- Tunnel naming: the candidate uses `cloudflared-homelab-pi` for the shared connector and its encrypted token. The rename awaits deployment.
+- USB cutover preflight: both extended SMART tests were aborted by the host at 90% remaining. The disk stays unmounted. The Pi still has 22 GiB free on the SD, the media tree is 58 MiB, and `rsync` is available.
+- Acquisition fixture: on 2026-12-26 the fresh fixture seeded `.ignore` placeholders, Prowlarr returned the approved item and zero unrelated results, Seerr triggered the automatic grab, download and hardlink import, and Jellyfin auto-discovered the movie 61 s after import with a matching stream hash. Wiring and single records survived an in-place restart. The previous baseline was restored and the fresh state retained. See the [trial results](docs/nixflix-pi-test.md#pi-acquisition-trial-results).
 
 ## Milestones
 
@@ -79,19 +87,19 @@ Outcome: sops-nix/age is operational and the homelab is reachable privately thro
 
 - [x] Provision the Pi age recipient and verify its encrypted backup
 - [x] Provision the Pi age key outside Git and install images
-- [x] Encrypt the web tunnel token and configure runtime delivery through sops-nix
+- [x] Encrypt the shared tunnel token and configure runtime delivery through sops-nix
 - [x] Pin sops-nix and configure the Pi to use its dedicated age identity
 - [x] Verify first secret decryption and local connector activation on the Pi
 - [x] Verify connector connectivity in Cloudflare during temporary activation
 - [x] Activate the tested generation persistently
-- [x] Inventory existing tunnels, routes and the WARP profile. Four non-overlapping server routes in the default virtual network use external VPS connectors.
+- [x] Inventory existing tunnels, routes and the WARP profile and check for overlap with the homelab routes.
 - [x] Verify routing and CIDR overlap for the temporary web destination from the enrolled Mac
 - [x] Retrieve a private HTTP page over WARP, verify SSH is unreachable on that route, and remove the temporary route
-- [x] Select dedicated Pi tunnels for web and Access for Infrastructure and record the design
-- [x] Configure the encrypted web connector and exact Jellyfin private CIDR route
+- [x] Confirm both scoped routes use the single `Homelab Pi` tunnel and record the design
+- [x] Configure `cloudflared` and narrowly scoped private route(s) for web panels and pages only, with encrypted credentials
 - [x] Activate Access-only SSH with a separate infrastructure target and remove the temporary key from the normal generation
 - [x] Verify Access audit logging for a successful SSH session
-- [x] Validate Jellyfin access and playback from one enrolled device and confirm SSH is unreachable on the web address
+- [x] Validate access from one enrolled device without opening public ports
 - [x] Allow remote Direct Play through the private route for the tested profile, with LAN playback preferred ([ADR 0004](docs/decisions/0004-private-remote-access.md#jellyfin-web-pilot))
 - [ ] Verify the physical SSH recovery procedure
 
@@ -110,12 +118,16 @@ Outcome: Jellyfin, Radarr, Sonarr, Prowlarr, Seerr, Bazarr, Recyclarr and an aut
 - [x] Create an encrypted backup of the stopped Pi test stack and Recyclarr state
 - [x] Start the stack on an isolated restored copy and verify API wiring and rollback
 - [x] Verify an authorized download, Seerr-to-Radarr request, manual Radarr import and Jellyfin original-stream delivery
-- [ ] Verify API wiring immediately after an in-place restart and an automated authorized acquisition through a scoped indexer
+- [x] Verify API wiring immediately after an in-place restart
+- [x] Verify automated authorized acquisition and Radarr import through a scoped indexer
+- [x] Verify Jellyfin discovers a newly imported movie without a manual refresh
 - [x] Verify the confined Jellyfin bootstrap helper on the Pi with existing and clean state
 - [x] Adopt the pinned Nixflix revision with native Bazarr and record the confinement decision in ADR 0002
 - [x] Define the SD pilot storage layout and the migration boundary for the USB 3 HDD
 - [ ] Apply the storage paths and verify service users, groups and permissions across the full stack
 - [x] Activate the temporary Jellyfin SD pilot and verify encrypted credentials, library paths and loopback listening
+- [x] Inventory and format the dedicated USB media partition as ext4
+- [x] Declare the candidate USB mount and gate Jellyfin and media directory initialization on it
 - [ ] Measure the workload and declare any needed storage mounts, swap or tuning
 - [ ] Configure Jellyfin libraries, Arr connections, Seerr, download client and indexes from declarative configuration
 - [ ] Configure Recyclarr/TRaSH baseline and Bazarr integration

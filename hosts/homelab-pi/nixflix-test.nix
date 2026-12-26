@@ -1,5 +1,6 @@
+{ config, lib, ... }:
 let
-  state = "/var/lib/homelab-nixflix-test";
+  state = config.nixflix.stateDir;
   media = "${state}/media";
   credentials = "/run/homelab-nixflix-test";
 
@@ -17,7 +18,7 @@ in
 {
   nixflix = {
     enable = true;
-    stateDir = state;
+    stateDir = lib.mkDefault "/var/lib/homelab-nixflix-test";
     mediaDir = media;
     downloadsDir = "${state}/downloads";
     nginx.enable = false;
@@ -70,6 +71,20 @@ in
       "-/run/credentials"
     ];
   };
+
+  # Jellyfin's library validation skips top-level roots while they are empty,
+  # so the physical library folders never reach its database and a later
+  # Radarr update cannot find an item to refresh. Keep a self-ignoring file in
+  # each media root so the directories exist and scan normally.
+  systemd.tmpfiles.settings."20-nixflix-library-placeholders" =
+    lib.genAttrs [ "${media}/movies/.ignore" "${media}/tv/.ignore" ]
+      (_: {
+        f = {
+          mode = "0644";
+          inherit (config.nixflix.globals.libraryOwner) user group;
+          argument = ".ignore";
+        };
+      });
 
   services.qbittorrent.profileDir = "${state}/qbittorrent";
   services.bazarr = {

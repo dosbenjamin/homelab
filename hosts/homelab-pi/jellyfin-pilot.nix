@@ -111,8 +111,7 @@ in
             "-/var/lib/sops-nix"
             "-/run/secrets"
             "-/run/secrets.d"
-            "-/run/credentials/cloudflared-web.service"
-            "-/run/credentials/cloudflared-ssh.service"
+            "-/run/credentials/cloudflared-homelab-pi.service"
           ];
         };
 

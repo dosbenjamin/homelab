@@ -12,9 +12,9 @@ administration uses Cloudflare Access for Infrastructure from an enrolled
 WARP client. The provisioning image uses direct SSH to the Pi's current LAN
 address with a dedicated key. See the [installation and recovery procedure](docs/installation-and-recovery.md).
 
-The Pi's encrypted tunnel credentials are managed with sops-nix. Private web
-routing for media applications is pending. The temporary Nixflix test
-configuration builds on ARM64 and is awaiting runtime checks on the Pi.
+The Pi's encrypted tunnel credential is managed with sops-nix. The
+`Homelab Pi` tunnel carries the SSH infrastructure target and the Jellyfin
+pilot route. Jellyfin playback was verified over WARP.
 See the [roadmap](ROADMAP.md).
 
 ## Direction
@@ -85,4 +85,4 @@ Building an `aarch64-linux` image on macOS requires a configured Linux builder (
 
 ## Secrets
 
-Never commit plaintext credentials, private keys or tokens. The Pi configuration includes sops-nix. The manifests in `secrets/` hold the web and infrastructure tunnel tokens. See the [age identity and recovery procedure](docs/installation-and-recovery.md#age-identities-and-recovery).
+Never commit plaintext credentials, private keys or tokens. The Pi configuration uses sops-nix and `secrets/cloudflared-homelab-pi.json` for the shared tunnel. See the [age identity and recovery procedure](docs/installation-and-recovery.md#age-identities-and-recovery).
