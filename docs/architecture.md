@@ -129,6 +129,23 @@ No public SSH port is opened by default.
 - Exact filesystems, mounts, swap/zram and tuning are selected after seeing the hardware and measuring the workload. No universal sysctl, overclocking or filesystem tuning is applied by default.
 - Backups are independent of NixOS generations and cover application state and configuration needed to rebuild the system.
 
+### Pi media pilot storage
+
+The pilot uses the existing SD root filesystem. Keep persistent application
+state under `/var/lib/homelab-media`, with service-specific directories.
+Native Recyclarr keeps its state under `/var/lib/recyclarr`. Reserve
+`/srv/homelab-media` for the data intended to move to external storage:
+`downloads/` holds incoming files and `library/movies/` and `library/tv/`
+hold the Jellyfin libraries. Downloads and both libraries share one
+filesystem so import can use hardlinks and atomic moves. The pilot uses
+small authorized samples while disk usage is measured.
+
+When the USB 3 HDD is connected, inventory the device and filesystem before
+declaring a mount. Stop media services, copy the media tree together while
+preserving ownership and hardlinks, and verify the copy before mounting the
+drive at `/srv/homelab-media`. Application state can be migrated separately
+if the later storage plan calls for it.
+
 ## Media stack
 
 Media services are pending runtime validation using the [temporary Pi test configuration](nixflix-pi-test.md).
