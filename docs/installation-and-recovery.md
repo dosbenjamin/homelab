@@ -10,7 +10,9 @@ rebuilds and recovery. Architecture and decisions live in
 
 - Hardware: Raspberry Pi 4 Model B Rev 1.1, 4 GiB RAM (3.7 GiB visible, no swap).
 - Storage: 29.7 GiB SD card; `mmcblk0p1` is a 30 MiB vfat firmware partition and
-  `mmcblk0p2` is a 29.7 GiB ext4 root filesystem mounted at `/`.
+  `mmcblk0p2` is a 29.7 GiB ext4 root filesystem mounted at `/`. The
+  post-trial inventory showed only this SD card, with 22 GiB available on
+  the root filesystem. `/var/lib` uses that same filesystem.
 - Network: `end0` Ethernet with DHCP. `192.168.0.59` observed during M1 is
   dynamic.
 - System: NixOS 26.11 (`26.11.20261223.a70507a`), Linux `6.18.70` aarch64.
