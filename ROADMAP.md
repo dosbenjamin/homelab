@@ -7,10 +7,10 @@ This file is the resumable source of truth for delivery status. Architecture and
 ## Resume here
 
 - Current milestones: M3 — Secrets and private remote access, and M4 — Declarative media stack.
-- Current task: verify confinement of Nixflix’s Jellyfin API-key helper before deciding on adoption. See [ADR 0002](docs/decisions/0002-media-stack-orchestration.md#authorized-media-trial).
-- Blockers: unattended acquisition needs a scoped indexer. A real Jellyfin client and private web route still need testing.
-- Next action: test the confined helper on the Pi with existing and clean state, then record the adoption decision.
-- Last validation: an authorized test torrent completed, Seerr created the Radarr entry, Radarr imported a copy, and Jellyfin served bytes matching the original MP4. A fresh Access SSH session confirmed the baseline was restored with no failed units. The earlier restore drill reproduced the service wiring.
+- Current task: prepare the permanent media configuration after selecting Nixflix. See [ADR 0002](docs/decisions/0002-media-stack-orchestration.md).
+- Blockers: production storage, encrypted media credentials, a scoped indexer and the private web trial are pending.
+- Next action: return the Pi to the baseline and unmount the clean test state, then define permanent storage and credentials.
+- Last validation: the confined Jellyfin helper passed on existing and clean Pi state. On clean state it requested a restart, Jellyfin injected the key, and both Jellyfin and Seerr became ready with zero failed units.
 
 ## Milestones
 
@@ -98,7 +98,7 @@ Done when: secrets decrypt only on the host, a test device reaches the web panel
 
 ### M4 — Declarative media stack
 
-Status: In progress (Pi trial completed)
+Status: In progress (Nixflix selected)
 
 Depends on: M2, M3
 
@@ -110,8 +110,8 @@ Outcome: Jellyfin, Radarr, Sonarr, Prowlarr, Seerr, Bazarr, Recyclarr and an aut
 - [x] Start the stack on an isolated restored copy and verify API wiring and rollback
 - [x] Verify an authorized download, Seerr-to-Radarr request, manual Radarr import and Jellyfin original-stream delivery
 - [ ] Verify API wiring immediately after an in-place restart and an automated authorized acquisition through a scoped indexer
-- [ ] Verify the confined Jellyfin bootstrap helper on the Pi with existing and clean state
-- [ ] Accept or reject Nixflix and record the result; use native modules plus a thin reconciliation layer if needed
+- [x] Verify the confined Jellyfin bootstrap helper on the Pi with existing and clean state
+- [x] Adopt the pinned Nixflix revision with native Bazarr and record the confinement decision in ADR 0002
 - [ ] Define storage layout, service users/groups and permissions
 - [ ] Measure the workload and declare any needed storage mounts, swap or tuning
 - [ ] Configure Jellyfin libraries, Arr connections, Seerr, download client and indexes from declarative configuration

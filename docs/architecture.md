@@ -133,10 +133,10 @@ No public SSH port is opened by default.
 
 Media services are pending runtime validation using the [temporary Pi test configuration](nixflix-pi-test.md).
 
-The provisional direction, subject to a spike recorded in ADR 0002, is:
+The orchestration decision is recorded in [ADR 0002](decisions/0002-media-stack-orchestration.md):
 
 - native NixOS modules as the substrate;
-- Nixflix pinned as the orchestration layer for Jellyfin libraries, Seerr and Arr interconnection if it evaluates cleanly on aarch64 with NixOS 26.11;
+- Nixflix pinned to the revision tested on ARM64 NixOS 26.11 for Jellyfin libraries, Seerr and Arr interconnection;
 - native modules for gaps such as Bazarr, plus a small repository-owned reconciliation layer only if a capability is missing;
 - do not use Nixarr or mix it with Nixflix.
 

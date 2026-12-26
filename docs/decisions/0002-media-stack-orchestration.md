@@ -1,6 +1,6 @@
 # 0002: Media stack orchestration
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-25
 
 ## Context
@@ -19,19 +19,21 @@ Seerr does not currently provide a reliable per-request language selector. That 
 
 Native NixOS modules are the substrate. Do not adopt Nixarr or mix Nixarr with Nixflix.
 
-The provisional choice is Nixflix, pinned to a tested revision, as the orchestration layer, with native modules for gaps such as Bazarr. This becomes accepted only after a time-boxed spike verifies:
+Adopt Nixflix v7.1.0 at revision `0806252` as the orchestration layer
+with native Bazarr. The Pi trials verified ARM64 activation, service wiring,
+library permissions, isolated restoration and original-stream delivery.
+The dedicated Jellyfin bootstrap helper may retain its root systemd restart
+authority with the confinement verified below. Keep the Jellyfin daemon and
+its key-writing pre-start hook under the Jellyfin service user.
 
-1. evaluation and deployment on aarch64 with the chosen NixOS baseline;
-2. Jellyfin libraries, Seerr, Arr, download-client and Recyclarr integration;
-3. coexistence with a natively managed Bazarr;
-4. service permissions, storage layout and backup coverage;
-5. no requirement for root privileges beyond what each service legitimately needs.
-
-If the spike fails, use native modules plus a small idempotent reconciliation layer for the missing cross-service configuration.
+This decision selects the orchestration layer. The production configuration
+requires encrypted media credentials, persistent storage paths and approved
+sources. Automated acquisition through a scoped indexer and enrolled-client
+playback remain delivery checks.
 
 ## Consequences
 
-- If accepted, Nixflix reduces imperative setup while remaining an external, pinned dependency that must be upgraded deliberately.
+- Nixflix reduces imperative setup while remaining an external, pinned dependency that must be upgraded deliberately.
 - Nixflix's built-in reverse proxy is not needed for public ingress under the Cloudflare private-access design and should be disabled unless a local requirement remains.
 - Nixflix's opinionated layout and rapid evolution are risks; upgrades require validation and a rollback path.
 - Bazarr remains a native service and needs an explicit connection-management approach.
@@ -48,8 +50,7 @@ native Bazarr together. The fixture declared movie and series directories and
 used placeholder runtime credential paths. Both reverse proxies were disabled
 and the evaluated firewall had empty TCP and UDP allowlists. The host nixpkgs
 pin was used to construct the system. Nixflix kept its upstream input lock.
-The closure was built locally with `nix build --no-link`. Runtime checks are
-pending.
+The closure was built locally with `nix build --no-link`. The Pi trials below supplied runtime evidence.
 
 The main application units declare dedicated service users. Bazarr defaults
 to its own group, so access to media and permission to write subtitles still
@@ -59,8 +60,8 @@ includes a root oneshot that checks the SQLite database and restarts Jellyfin
 when the key needs to be injected. Jellyfin's pre-start hook writes the key
 directly to SQLite. The pinned service definitions keep the web daemon under the Jellyfin user.
 The root helper checks the stored API key and restarts the daemon when needed.
-The pre-start SQL write depends on Jellyfin's internal schema. The adoption
-decision must explicitly accept this bootstrap design or require an alternative.
+The pre-start SQL write depends on Jellyfin's internal schema. Recheck first
+boot and restart against that schema when upgrading Jellyfin or Nixflix.
 
 The [temporary Pi test configuration](../nixflix-pi-test.md) supplied the
 runtime evidence below.
@@ -92,7 +93,7 @@ without failed units. The API checks reproduced both Jellyfin libraries, both
 Prowlarr applications, the qBittorrent clients and both Seerr links. The
 original generation was then reactivated and the three mounts were removed.
 
-The adoption decision remains proposed. Automated acquisition, enrolled-client playback and the Jellyfin bootstrap privilege decision remain open.
+
 
 ## Authorized-media trial
 
@@ -120,10 +121,11 @@ user. If adopted with encrypted application credentials, the helper's
 credential delivery must continue to keep infrastructure credentials out of
 its filesystem view.
 
-Test both an existing database and a clean state directory before adopting
-these settings. The clean-state run must show first-boot key injection,
-Jellyfin API readiness, and a working Seerr connection. The existing-state
-run must confirm startup and reconciliation without a restart loop.
+The confined helper passed on the Pi with existing and clean state. With
+existing state it reported that the key was already correct. On clean state
+it requested one restart, the Jellyfin hook injected the key, and the next
+helper run reported the key correct. Jellyfin and Seerr reached their ready
+targets and systemd reported zero failed units in both runs.
 See [systemd execution environment](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html).
 
 ## References
