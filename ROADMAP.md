@@ -7,10 +7,10 @@ This file is the resumable source of truth for delivery status. Architecture and
 ## Resume here
 
 - Current milestones: M3 — Secrets and private remote access, and M4 — Declarative media stack.
-- Current task: close the remaining Nixflix adoption checks after the temporary Pi trial. See [ADR 0002](docs/decisions/0002-media-stack-orchestration.md#temporary-pi-trial).
-- Blockers: the automated test needs a scoped indexer for the identified Internet Archive item. The Jellyfin bootstrap design still needs an adoption decision. M3 web routes and Jellyfin throughput require a running application.
-- Next action: scope the Internet Archive test to the reviewed release, then verify the [request-to-playback workflow](docs/nixflix-pi-test.md#authorized-media-workflow) and record the Nixflix decision.
-- Last validation: the Pi trial confirmed initial API wiring, Recyclarr sync, Bazarr write access, service readiness after restart and return to the original Access-only generation. The restored copy reproduced the tested API wiring and was unmounted after returning to the baseline. Repository validation passed on ARM64.
+- Current task: close the temporary media trial and decide on Nixflix. See [ADR 0002](docs/decisions/0002-media-stack-orchestration.md#authorized-media-trial).
+- Blockers: unattended acquisition needs a scoped indexer. A real Jellyfin client and private web route still need testing.
+- Next action: return the Pi to the baseline, then record the Nixflix adoption decision and plan the first private web trial.
+- Last validation: an authorized test torrent completed, Seerr created the Radarr entry, Radarr imported a copy, and Jellyfin served bytes matching the original MP4. The earlier restore drill also reproduced the service wiring.
 
 ## Milestones
 
@@ -108,7 +108,8 @@ Outcome: Jellyfin, Radarr, Sonarr, Prowlarr, Seerr, Bazarr, Recyclarr and an aut
 - [x] Run the temporary Pi trial and verify initial API wiring, service readiness and rollback ([results](docs/decisions/0002-media-stack-orchestration.md#temporary-pi-trial))
 - [x] Create an encrypted backup of the stopped Pi test stack and Recyclarr state
 - [x] Start the stack on an isolated restored copy and verify API wiring and rollback
-- [ ] Verify the API wiring immediately after an in-place service restart and test the authorized-media workflow
+- [x] Verify an authorized download, Seerr-to-Radarr request, manual Radarr import and Jellyfin original-stream delivery
+- [ ] Verify API wiring immediately after an in-place restart and an automated authorized acquisition through a scoped indexer
 - [ ] Accept or reject Nixflix and record the result; use native modules plus a thin reconciliation layer if needed
 - [ ] Define storage layout, service users/groups and permissions
 - [ ] Measure the workload and declare any needed storage mounts, swap or tuning
