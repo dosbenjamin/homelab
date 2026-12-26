@@ -154,8 +154,9 @@ active on the Pi. The temporary test fixtures have been retired; the USB
 candidate remains a separate output. The Jellyfin web client additionally uses
 the declaratively packaged Abyss theme and Spotlight add-on; see
 [ADR 0007](decisions/0007-jellyfin-abyss-theme.md) and the
-[theme configuration](media-stack.md#jellyfin-theme-abyss). Its activation on
-the Pi is pending approval.
+[theme configuration](media-stack.md#jellyfin-theme-abyss). It is active on the
+Pi as generation 13; see the
+[theme verification](media-stack.md#abyss-theme-verification-2026-12-26).
 
 The orchestration decision is recorded in [ADR 0002](decisions/0002-media-stack-orchestration.md):
 

@@ -61,5 +61,7 @@ configuration service.
 - The browser still fetches Google Sans, Material Icons and the upstream
   update check from Google, jsDelivr and GitHub. Self-hosting those assets is a
   separate change.
-- Deployment and browser verification on the Pi remain pending until approved.
-  See the [media stack documentation](../media-stack.md#jellyfin-theme-abyss).
+- Activated on the Pi on 2026-12-26 as generation 13 from commit `1b83b0c`.
+  HTTP assets, the branding CSS and the admin display preferences were verified
+  live; a visual browser check with a hard refresh remains for the operator.
+  See the [theme verification](../media-stack.md#abyss-theme-verification-2026-12-26).

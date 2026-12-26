@@ -160,8 +160,37 @@ scripts. A Jellyfin web layout change may require updating the pinned theme or
 the injection; the build fails loudly if `</body>` is no longer present.
 
 The packages evaluate and build for `aarch64-linux` through the Linux builder.
-The configuration is not active on the Pi until it is built and deployed with
-explicit approval.
+The theme is active on the Pi as generation 13; see
+[Abyss theme verification](#abyss-theme-verification-2026-12-26). A browser
+visual check with a hard refresh remains for the operator.
+
+## Abyss theme verification (2026-12-26)
+
+`homelab-pi-media` was activated as generation 13 from commit `1b83b0c` with
+`nixos-rebuild switch` over Access SSH. The active system and system profile are
+`/nix/store/5836asf4xmbzdkypxpcsracnb16if31p-nixos-system-homelab-pi-26.11.20261223.a70507a`.
+Generation 12
+(`/nix/store/an3vpgy645n07bzba81x55q9qq3m5pmh-nixos-system-homelab-pi-26.11.20261223.a70507a`)
+remains the rollback generation; the running booted system remains
+`/nix/store/8dcb4zihs8gc3laq5cmakd7z0jlj7v25-nixos-system-homelab-pi-26.11.20261223.a70507a`
+until reboot. All readiness targets, `jellyfin.service`,
+`jellyfin-branding.service`, `jellyfin-abyss-preferences.service`,
+`cloudflared-homelab-pi.service`, `sshd.service` and `bazarr.service` were
+active, with no failed units.
+
+- The live Jellyfin process uses
+  `--webdir=/nix/store/4cx7ybnm8qmsc5x6dya6nn3szdh2psfi-jellyfin-web-abyss/share/jellyfin-web`.
+- `/web/index.html` contains the injected Spotlight script tag,
+  `/web/abyss/abyss.css` (72,897 bytes) returns HTTP 200, and the three
+  `/web/ui/spotlight-*` files return HTTP 200 on loopback and over the private
+  WARP route `10.201.0.2:8096`. The served loader matches the built asset
+  (SHA-256 `aa0b2a36bfbe4357f38dd77de1fc45ae34e834b31060f6a572cda4da9c2ab074`).
+- The branding API returns `@import url('/web/abyss/abyss.css');`.
+- The `admin` display preferences for `emby` return `ShowBackdrop=true`,
+  `appTheme=dark`, `dashboardTheme=dark`, homesections `resume`, `nextup`,
+  `smalllibrarytiles`, `latestmedia`, and `none` for orders 4–9.
+- Browser rendering after a hard refresh is still to be checked visually by the
+  operator.
 
 ## Encrypted credentials
 
