@@ -108,6 +108,24 @@ working sudo and systemd reported zero failed units.
 The trial verified the local original stream. Automated indexer selection and
 playback from an enrolled Jellyfin client remain open.
 
+## Bootstrap confinement trial
+
+The next test generation confines the root `jellyfin-api-key.service` helper.
+Its filesystem view is read-only, home directories and infrastructure
+credential paths are inaccessible, and its sockets are limited to AF_UNIX.
+It retains read access to Jellyfin's database and the dedicated runtime test
+key. The helper still has root authority on the systemd socket for its
+restart request. Jellyfin's own pre-start hook writes the key as the Jellyfin
+user. If adopted with encrypted application credentials, the helper's
+credential delivery must continue to keep infrastructure credentials out of
+its filesystem view.
+
+Test both an existing database and a clean state directory before adopting
+these settings. The clean-state run must show first-boot key injection,
+Jellyfin API readiness, and a working Seerr connection. The existing-state
+run must confirm startup and reconciliation without a restart loop.
+See [systemd execution environment](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html).
+
 ## References
 
 - <https://github.com/nix-media-server/nixarr>

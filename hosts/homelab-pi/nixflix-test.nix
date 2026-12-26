@@ -54,6 +54,23 @@ in
     };
   };
 
+  # This helper reads SQLite and asks systemd to restart Jellyfin. The
+  # Jellyfin service performs the database write under its own user.
+  systemd.services.jellyfin-api-key.serviceConfig = {
+    CapabilityBoundingSet = [ "CAP_DAC_READ_SEARCH" ];
+    NoNewPrivileges = true;
+    PrivateDevices = true;
+    ProtectHome = true;
+    ProtectSystem = "strict";
+    RestrictAddressFamilies = [ "AF_UNIX" ];
+    InaccessiblePaths = [
+      "-/var/lib/sops-nix"
+      "-/run/secrets"
+      "-/run/secrets.d"
+      "-/run/credentials"
+    ];
+  };
+
   services.qbittorrent.profileDir = "${state}/qbittorrent";
   services.bazarr = {
     enable = true;

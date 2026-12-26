@@ -7,9 +7,9 @@ This file is the resumable source of truth for delivery status. Architecture and
 ## Resume here
 
 - Current milestones: M3 — Secrets and private remote access, and M4 — Declarative media stack.
-- Current task: decide on Nixflix after the completed temporary media trial. See [ADR 0002](docs/decisions/0002-media-stack-orchestration.md#authorized-media-trial).
+- Current task: verify confinement of Nixflix’s Jellyfin API-key helper before deciding on adoption. See [ADR 0002](docs/decisions/0002-media-stack-orchestration.md#authorized-media-trial).
 - Blockers: unattended acquisition needs a scoped indexer. A real Jellyfin client and private web route still need testing.
-- Next action: record the Nixflix adoption decision, including the Jellyfin bootstrap privilege, then plan the first private web trial.
+- Next action: test the confined helper on the Pi with existing and clean state, then record the adoption decision.
 - Last validation: an authorized test torrent completed, Seerr created the Radarr entry, Radarr imported a copy, and Jellyfin served bytes matching the original MP4. A fresh Access SSH session confirmed the baseline was restored with no failed units. The earlier restore drill reproduced the service wiring.
 
 ## Milestones
@@ -110,6 +110,7 @@ Outcome: Jellyfin, Radarr, Sonarr, Prowlarr, Seerr, Bazarr, Recyclarr and an aut
 - [x] Start the stack on an isolated restored copy and verify API wiring and rollback
 - [x] Verify an authorized download, Seerr-to-Radarr request, manual Radarr import and Jellyfin original-stream delivery
 - [ ] Verify API wiring immediately after an in-place restart and an automated authorized acquisition through a scoped indexer
+- [ ] Verify the confined Jellyfin bootstrap helper on the Pi with existing and clean state
 - [ ] Accept or reject Nixflix and record the result; use native modules plus a thin reconciliation layer if needed
 - [ ] Define storage layout, service users/groups and permissions
 - [ ] Measure the workload and declare any needed storage mounts, swap or tuning
