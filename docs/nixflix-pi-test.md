@@ -174,13 +174,15 @@ and the same temporary credential preflight as the base trial. It leaves
 Recyclarr disabled so the acquisition trial uses the fresh Arr profiles
 and does not share Recyclarr state.
 
-The fixture's only Prowlarr indexer pins the [reviewed Internet Archive item](https://archive.org/details/satplus-big-buck-bunny-2008)
+The shared reviewed Prowlarr indexer definition pins the
+[reviewed Internet Archive item](https://archive.org/details/satplus-big-buck-bunny-2008)
 for [Big Buck Bunny (2008), CC BY 3.0](https://peach.blender.org/about/),
 TMDB ID `10378`. Every query sent to Internet Archive uses that exact
 identifier, and the definition returns a fixed torrent URL. It identifies
 itself with a scoped `HomelabAcquisition/1.0` User-Agent because Archive.org
 tarpits Prowlarr's default agent. Prowlarr filters the result against the
-search terms. The feed's peer counts are placeholders.
+search terms. The feed's peer counts are placeholders. Both the acquisition
+fixture and the permanent `homelab-pi-media` output load this same definition.
 
 Jellyfin skips empty top-level library roots during validation, so the
 physical `movies` and `tv` folders were never persisted on a fresh state.

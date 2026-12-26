@@ -73,9 +73,12 @@ Nixflix reconciles the service connections from the enabled services:
 - native Bazarr connected to Radarr and Sonarr over loopback with the same
   API keys, with language profiles left for milestone M5.
 
-No indexers are declared in this production output. Only authorized sources
-are added explicitly; the pinned Big Buck Bunny definition remains confined
-to the acquisition fixture.
+The only indexer declared for production is the reviewed Big Buck Bunny
+definition in `tests/indexers/homelab-big-buck-bunny.yml`. It pins the
+Internet Archive item `satplus-big-buck-bunny-2008` for Big Buck Bunny (2008),
+TMDB ID `10378`, and returns no unrelated results. The acquisition fixture
+imports the same definition; no broader source is configured. Add another
+source only after reviewing and authorizing it explicitly.
 
 ## Encrypted credentials
 
@@ -86,6 +89,50 @@ continues to hold the Jellyfin API key and admin password. As with the other
 manifests, plaintext values never enter Git or the Nix store. Retrieve a
 credential on the Pi as root only when needed; do not paste decrypted values
 into logs or chat.
+
+## Backup and operational procedures
+
+Configuration and encrypted secret manifests are versioned in Git. The Pi's
+age private identity is backed up separately with `age -p` as described in
+[installation and recovery](installation-and-recovery.md#age-identities-and-recovery);
+without it the deployed media credentials cannot be decrypted.
+
+Application state lives under `/var/lib/homelab-media` (Jellyfin, Radarr,
+Sonarr, Prowlarr, Seerr, qBittorrent and Bazarr) and under `/var/lib/recyclarr`.
+Run the state backup from the enrolled Mac; it stops the media application
+services, streams both state directories as a consistent snapshot and encrypts
+the stream to the Pi age recipient before restarting the services:
+
+```sh
+nix shell --inputs-from . nixpkgs#age -c \
+  ./scripts/backup-media-state.sh "$HOME/homelab-media-state.tar.age"
+```
+
+The archive does not include the media library or downloads under
+`/srv/homelab-media`; those are re-obtainable from authorized sources. Keep
+the backup and the separately protected Pi age identity recoverable together.
+The backup records the configuration commit in its output so the matching Git
+revision can be checked out for a restore.
+
+To restore, stop the application services, decrypt the archive with the Pi age
+identity (or its restored passphrase-encrypted backup), extract it as root at
+`/` preserving ownership and permissions, then start the services:
+
+```sh
+age -d -i /path/to/pi-age-identity homelab-media-state.tar.age |
+  ssh benjamin@10.201.0.1 'sudo -n tar -C / -xpf -'
+```
+
+Restart Jellyfin, Radarr, Sonarr, Prowlarr, Seerr, qBittorrent, Bazarr and
+Recyclarr after extraction, then check failed units, readiness targets, library
+paths and service connections before accepting the restore. Do not restore
+application state while the services are running.
+
+For routine operation, inspect failed units and media ownership/permissions,
+verify that the shared service group can write to both library roots, and
+confirm `prowlarr-indexers` loaded exactly the reviewed Big Buck Bunny indexer.
+Use the [installation and recovery](installation-and-recovery.md) procedures
+for host rebuilds, Access SSH, and rollback.
 
 ## Validation and activation
 
@@ -115,4 +162,5 @@ the new configuration is accepted.
 
 The configuration is evaluated and built, but still needs an approved live
 deployment to verify the full stack permissions, declarative connections,
-Recyclarr profiles, Bazarr synchronization and workload behavior on the Pi.
+Recyclarr profiles, Bazarr synchronization, the scoped indexer, state backup
+and workload behavior on the Pi.

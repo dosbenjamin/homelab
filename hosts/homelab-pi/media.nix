@@ -10,6 +10,8 @@ let
   secretPath = name: config.sops.secrets.${name}.path;
 in
 {
+  imports = [ ./big-buck-bunny-indexer.nix ];
+
   sops.secrets = {
     media-radarr-api = {
       sopsFile = secretsFile;
