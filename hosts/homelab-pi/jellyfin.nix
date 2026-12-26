@@ -12,7 +12,10 @@ let
   inherit (config.sops) secrets;
 in
 {
-  imports = [ ./jellyfin-abyss.nix ];
+  imports = [
+    ./jellyfin-abyss.nix
+    ./jellyfin-subtitles.nix
+  ];
 
   config = lib.mkMerge [
     {

@@ -121,7 +121,7 @@ Nixflix reconciles the service connections from the enabled services:
   [quality definitions](#language-profiles-2026-12-26) use the TRaSH `movie`
   and `series` sizes; the M4 sample-size override is gone;
 - native Bazarr connected to Radarr and Sonarr over loopback with the same
-  API keys, with language profiles left for milestone M5.
+  API keys; see [Subtitles and playback preferences](#subtitles-and-playback-preferences).
 
 The production indexers are the operator-authorized public and free sources in
 `hosts/homelab-pi/public-indexers.nix`: `YTS`, `Torrent9`, `The Pirate Bay`,
@@ -180,6 +180,68 @@ profiles existed succeeded, and a follow-up switch completed cleanly.
   `HD - 720p/1080p`, `[SQP] SQP-1 (1080p)` in Radarr and
   `WEB-1080p (Alternative)` in Sonarr) remain present but are not Seerr
   defaults. No 4K, MULTi.VO or duplicate Seerr server entries were added.
+
+## Subtitles and playback preferences
+
+Bazarr uses the declared API key in `secrets/bazarr-api.json` (encrypted with
+sops/age to the Pi recipient). The free subtitle providers enabled without
+accounts are `soustitreseu`, `subf2m`, `subvault`, `embeddedsubtitles`,
+`tvsubtitles`, `bsplayer` and `yifysubtitles`; `subf2m` needs the declared
+browser user agent. OpenSubtitles/SubDL/Subsource and other providers that
+require an account, API key or captcha are not enabled. Embedded subtitle
+extraction is enabled.
+
+`bazarr-subtitles.service` reconciles through the Bazarr API, idempotently:
+
+- French (`fr`) as the only enabled subtitle language;
+- one language profile `Français (VOSTFR/VF)` (profile ID 1), set as the default
+  for movies and series. Its first entry downloads full French subtitles only
+  when the audio is not French (`audio_exclude` on French); its second entry
+  downloads forced French subtitles only when the audio is French
+  (`audio_only_include` on French), with cutoff on that entry;
+- any existing movies or series without a profile are backfilled to profile 1.
+
+Jellyfin's `admin` user is reconciled through the API by
+`jellyfin-subtitle-preferences.service` with `SubtitleLanguagePreference=fra`
+and `SubtitleMode=Smart`: French subtitles are selected when the audio is not
+French, while French audio uses forced subtitles only. Other Jellyfin users are
+not modified.
+
+### Subtitles verification (2026-12-26)
+
+`homelab-pi-media` was deployed through generations 19–21 (current
+`/nix/store/czglif0n2g6j3b4qh3xlj2jslq84q92y-nixos-system-homelab-pi-26.11.20261223.a70507a`)
+while generation 13 remained booted.
+
+- `bazarr-subtitles.service` and `jellyfin-subtitle-preferences.service` are
+  active with no failed units. Bazarr startup takes about 40–120 seconds, so
+  the reconciliation service waits for the API with a 300-second timeout.
+- Bazarr returns the single `Français (VOSTFR/VF)` profile with the two French
+  entries, French is the only enabled language, all seven providers report
+  `Good` after resetting the initial `subf2m` configuration throttle, the movie
+  and series default profiles are `1`, and the existing Big Buck Bunny movie was
+  backfilled to profile 1 with French listed as missing.
+- Jellyfin's `admin` user returns `SubtitleLanguagePreference=fra` and
+  `SubtitleMode=Smart`. The sample has no subtitle tracks, so end-to-end
+  subtitle selection and VOSTFR/VF acquisition still need verification with
+  real requests.
+
+### Choosing VOSTFR or VF in Seerr
+
+1. Open Seerr and select a movie or series as usual: the request goes to
+   `VOSTFR 1080p` by default.
+2. For a French dub, open **Advanced Options** on the request, choose the
+   `VF 1080p` quality profile, then submit.
+3. Radarr/Sonarr acquire the release according to the French TRaSH custom
+   formats. Bazarr supplies missing French subtitles: full French subtitles for
+   VOSTFR audio and forced French subtitles for French audio when available,
+   and Jellyfin's Smart subtitle mode selects them during playback.
+
+Limitations: the choice is a quality profile, not a dedicated language field;
+the profile is fixed on an existing request and changing it requires manual
+arrangement; VFF/VFQ detection relies on release naming and indexer metadata;
+public/free indexers and subtitle providers have limited French coverage and
+provider rate limits; MULTi.VO, 4K and other Jellyfin users are out of scope.
 
 ## Jellyfin theme (Abyss)
 
@@ -278,8 +340,9 @@ After the operator added the Cloudflare route and WARP entry:
 
 `secrets/media-stack.json` contains the generated credentials for Radarr,
 Sonarr, Prowlarr, Seerr and qBittorrent client authentication, encrypted with
-sops and age to the Pi's existing recipient. `secrets/jellyfin.json`
-continues to hold the Jellyfin API key and admin password. As with the other
+sops and age to the Pi's existing recipient; `secrets/bazarr-api.json` holds the
+declared Bazarr API key. `secrets/jellyfin.json` continues to hold the Jellyfin
+API key and admin password. As with the other
 manifests, plaintext values never enter Git or the Nix store. Retrieve a
 credential on the Pi as root only when needed; do not paste decrypted values
 into logs or chat.

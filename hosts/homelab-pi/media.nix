@@ -13,7 +13,10 @@ let
   seerrPort = toString config.nixflix.seerr.port;
 in
 {
-  imports = [ ./public-indexers.nix ];
+  imports = [
+    ./bazarr-subtitles.nix
+    ./public-indexers.nix
+  ];
 
   sops.secrets = {
     media-radarr-api = {
