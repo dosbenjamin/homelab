@@ -16,6 +16,11 @@ let
   };
 in
 {
+  imports = [
+    ./backup.nix
+    ./monitoring.nix
+  ];
+
   fileSystems.${dataRoot} = {
     device = "/dev/disk/by-uuid/2d046c36-2fa3-4c82-b50e-f76deb1e5294";
     fsType = "ext4";

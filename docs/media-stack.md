@@ -423,9 +423,12 @@ without it the deployed media credentials cannot be decrypted.
 
 Application state lives under `/var/lib/homelab-media` (Jellyfin, Radarr,
 Sonarr, Prowlarr, Seerr, qBittorrent and Bazarr) and under `/var/lib/recyclarr`.
-Run the state backup from the enrolled Mac; it stops the media application
-services, streams both state directories as a consistent snapshot and encrypts
-the stream to the Pi age recipient before restarting the services:
+M6 adds an automated encrypted Restic backup of both state directories to
+Cloudflare R2 with a short local consistent snapshot; see
+[observability and backups](observability-and-backups.md). The existing manual
+local snapshot script remains available for ad-hoc backups: it stops the media
+application services, streams both state directories as a consistent snapshot
+and encrypts the stream to the Pi age recipient before restarting the services:
 
 ```sh
 nix shell --inputs-from . nixpkgs#age -c \

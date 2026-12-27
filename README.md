@@ -18,7 +18,11 @@ pilot route. Jellyfin playback was verified over WARP. The validated media
 stack is active in [`homelab-pi-media`](docs/media-stack.md): Jellyfin,
 Radarr, Sonarr, Prowlarr, Seerr, Recyclarr, qBittorrent and native Bazarr
 are configured from Git with encrypted credentials and an authorized source.
-See the [roadmap](ROADMAP.md).
+M6 observability is active on the production output: the WARP-only Homepage
+dashboard is at `http://10.201.0.2:3000`, health checks run every minute and
+encrypted Restic backups go to Cloudflare R2. The restore drill remains
+pending; see [observability and backups](docs/observability-and-backups.md)
+and the [roadmap](ROADMAP.md).
 
 ## Direction
 
@@ -81,6 +85,8 @@ Building an `aarch64-linux` image on macOS requires a configured Linux builder (
 
 - [Architecture](docs/architecture.md)
 - [Media stack configuration](docs/media-stack.md)
+- [Observability and backups](docs/observability-and-backups.md)
+- [Lightweight observability and encrypted R2 backups](docs/decisions/0011-observability-and-backups.md)
 - [Language profiles for VOSTFR and VF requests](docs/decisions/0008-language-profiles.md)
 - [Local Jellyfin access and consolidated web address](docs/decisions/0009-local-jellyfin-and-web-address.md)
 - [Installation and recovery](docs/installation-and-recovery.md)

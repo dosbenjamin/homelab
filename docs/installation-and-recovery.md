@@ -180,9 +180,11 @@ application state or media.
   runtime generation rollback was. Do not rely on a boot-menu fallback until it
   has been tested.
 - The media stack keeps persistent state under `/var/lib/homelab-media` and
-  `/var/lib/recyclarr`; the encrypted state backup and restore procedure is in
-  [media stack configuration](media-stack.md#backup-and-operational-procedures).
-  A full offsite restore drill remains in milestone M6.
+  `/var/lib/recyclarr`; the manual encrypted state backup procedure is in
+  [media stack configuration](media-stack.md#backup-and-operational-procedures)
+  and the automated R2/Restic backup, restore and disaster-recovery steps are
+  in [observability and backups](observability-and-backups.md). A full offsite
+  restore drill remains in milestone M6.
 
 ## Verified on homelab-pi (2026-12-25)
 
