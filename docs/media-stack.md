@@ -243,9 +243,8 @@ while generation 13 remained booted.
   and series default profiles are `1`, and the existing Big Buck Bunny movie was
   backfilled to profile 1 with French listed as missing.
 - Jellyfin's `admin` user returns `SubtitleLanguagePreference=fra` and
-  `SubtitleMode=Smart`. The sample has no subtitle tracks, so end-to-end
-  subtitle selection and VOSTFR/VF acquisition still need verification with
-  real requests.
+  `SubtitleMode=Smart`. The sample had no subtitle tracks; end-to-end
+  VOSTFR/VF verification with real requests is recorded below.
 
 ### Choosing VOSTFR or VF in Seerr
 
@@ -263,6 +262,39 @@ the profile is fixed on an existing request and changing it requires manual
 arrangement; VFF/VFQ detection relies on release naming and indexer metadata;
 public/free indexers and subtitle providers have limited French coverage and
 provider rate limits; MULTi.VO, 4K and other Jellyfin users are out of scope.
+
+## M5 end-to-end verification (2026-12-27)
+
+Two requests were made through Seerr to validate both language profiles:
+
+- **VOSTFR** — request 3 for Brazil (1985), TMDB 68, default profile
+  `VOSTFR 1080p` (ID 8). Radarr grabbed
+  `Brazil 1985 1080p DSNP WEB-DL H264 SDR AAC 2 0 English -HONE` from The
+  Pirate Bay with custom-format score 1700. After the USB migration Radarr
+  imported it as
+  `Brazil (1985) - [DSNP][WEBDL-1080p][AAC 2.0][h264]-HONE.mkv`; the file
+  contains embedded French subtitles and English audio. Bazarr found the
+  embedded French subtitle for profile 1, and Jellyfin's Smart mode selected
+  the French subtitle stream (index 9) with `SubtitleLanguagePreference=fra`.
+  The operator confirmed playback on Chromecast using the LAN URL with the
+  correct French subtitles. Jellyfin's session showed direct video and audio
+  with only a container remux (`ContainerNotSupported`, MKV to MP4), not a
+  heavy transcode.
+- **VF** — request 4 for Daaaaaalí! (2024), TMDB 1045770, selected profile
+  `VF 1080p` (ID 9) through Advanced Options. Radarr grabbed
+  `Daaaaaali.2024.FRENCH.1080p.WEB-DL.H264-Slay3R.mkv` from The Pirate Bay
+  with custom-format score 1650; the audio track is titled
+  `VFF - French - Dolby Digital - 5.1 - Default`, confirming a VFF release.
+  It imported as
+  `Daaaaaali! (2024) - [WEBDL-1080p][AC3 5.1][h264]-Slay3R.mkv`. Bazarr
+  assigned profile 1 and listed only forced French subtitles as missing; none
+  were required for this French film. Safari playback used direct video/audio
+  with a container remux; strict Direct Play remains client/container
+  dependent (Big Buck Bunny Direct Play was verified earlier).
+
+All requirements of M5 are satisfied: per-request VF/VOSTFR selection,
+1080p profile rules, French subtitle handling and representative playback.
+No 4K, MULTi.VO or separate subtitle-account providers are configured.
 
 ## Jellyfin theme (Abyss)
 
