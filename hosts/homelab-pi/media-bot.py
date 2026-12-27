@@ -2040,6 +2040,7 @@ def poll_loop():
     load_state()
     offset = None
     last_monitor = 0.0
+    backoff = 1.0
     while True:
         try:
             if time.time() - last_monitor > 20:
@@ -2048,7 +2049,13 @@ def poll_loop():
             payload = {"timeout": 25, "allowed_updates": ["message", "callback_query"]}
             if offset is not None:
                 payload["offset"] = offset
-            updates = tg_call("getUpdates", payload, timeout=35) or []
+            updates = tg_call("getUpdates", payload, timeout=35)
+            if updates is None:
+                log("telegram poll failed; retrying in %.0fs" % backoff)
+                time.sleep(backoff)
+                backoff = min(backoff * 2, 60.0)
+                continue
+            backoff = 1.0
             for update in updates:
                 offset = update.get("update_id", 0) + 1
                 try:
@@ -2060,7 +2067,8 @@ def poll_loop():
             return
         except Exception as exc:
             log("poll failed: " + str(exc))
-            time.sleep(5)
+            time.sleep(backoff)
+            backoff = min(backoff * 2, 60.0)
 
 
 def main():
