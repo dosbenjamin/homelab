@@ -362,9 +362,11 @@ readiness targets and services were active with no failed units.
   `192.168.0.59` timed out.
 - WARP: `http://10.201.0.2:8096` and `http://10.201.0.2:5055` returned HTTP
   200; TCP 22 on `10.201.0.2` timed out.
-- Generation 23 is active; generation 13 remains shown as booted until the
-  next reboot, which will boot the newest generation with the USB mount and
-  network rules. Generation 21 remains the SD-only rollback configuration.
+- Generation 23 is active and booted after a reboot on 2026-12-27; the reboot
+  brought up `/srv/homelab-media` from `/dev/sda1` (`rw,noatime`) and all
+  readiness targets, services, Seerr and the connector active with no failed
+  units. Local and WARP endpoints still returned HTTP 200. Generation 21
+  remains the SD-only rollback configuration.
 
 ## Encrypted credentials
 
