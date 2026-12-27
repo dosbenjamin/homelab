@@ -52,5 +52,11 @@ in
       requires = [ "nixflix-setup-dirs.service" ];
     };
     jellyfin-libraries = mountDependency;
+    # Every service that reads or writes the media tree must stay bound to
+    # the USB mount so a missing disk cannot redirect writes to the SD.
+    radarr = mountDependency;
+    sonarr = mountDependency;
+    qbittorrent = mountDependency;
+    bazarr = mountDependency;
   };
 }

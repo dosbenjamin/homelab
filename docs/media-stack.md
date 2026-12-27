@@ -4,12 +4,14 @@
 Jellyfin module and the full Nixflix stack: Jellyfin, Radarr, Sonarr, Prowlarr,
 Seerr, Recyclarr, qBittorrent and native Bazarr. It uses the
 `/srv/homelab-media` data root and `/var/lib/homelab-media` state root and is
-the production output active on the Pi since 2026-12-26. The normal
-`homelab-pi` output remains the base provisioning and recovery configuration.
-
-The `homelab-pi-jellyfin-usb` output remains the separate USB media
-candidate. The USB drive remains unmounted and its cutover is pending the
-extended SMART verification described below.
+The production output active on the Pi since 2026-12-27 is
+`homelab-pi-jellyfin-usb`, which extends `homelab-pi-media` with the USB media
+mount at `/srv/homelab-media` (ext4 `HOMELAB_MEDIA`, UUID
+`2d046c36-2fa3-4c82-b50e-f76deb1e5294`, `noatime`). `homelab-pi-media` remains
+the SD-only configuration retained for rollback. The normal `homelab-pi` output
+remains the base provisioning and recovery configuration. Application state
+remains on the SD under `/var/lib/homelab-media`; the previous SD media copy is
+retained as rollback until the migration is fully accepted.
 
 ## Storage layout
 
@@ -43,10 +45,11 @@ later import notifications can refresh them.
 
 The dedicated USB disk is a 2 TB Seagate ST2000DM001-1CH164, serial
 `Z1E66CLJ`, in an Intenso enclosure. The operator approved formatting its
-unmounted partition. It now contains ext4 with label `HOMELAB_MEDIA` and
-UUID `2d046c36-2fa3-4c82-b50e-f76deb1e5294`. The Pi still boots from the
-SD, and the USB partition is unmounted. The SD media tree was 58 MiB at
-preflight.
+unmounted partition. It contains ext4 with label `HOMELAB_MEDIA` and UUID
+`2d046c36-2fa3-4c82-b50e-f76deb1e5294`. The Pi boots from the SD, with
+`/srv/homelab-media` mounted from this USB partition since 2026-12-27
+(`noatime`). The SD media tree was 58 MiB at preflight and is retained as the
+rollback copy.
 
 Pre-migration checks found a clean, never-mounted ext4 filesystem with
 4 KiB blocks, journaling enabled and zero reserved blocks. The link
@@ -77,16 +80,29 @@ during reads. Keep ext4 journaling and the other performance defaults.
    a checksum dry run using the same options plus `--dry-run --checksum
    --itemize-changes`. Unmount the staging mount after verification.
 3. Use the `homelab-pi-jellyfin-usb` output for the candidate. It declares the
-   UUID mount at `/srv/homelab-media` and gates Jellyfin and the media-directory
-   initializer on it. Application state stays on the SD. Test that boot and
-   Access SSH work without the USB disk and that the SD media tree receives
-   no writes from these units while the mount is absent.
+   UUID mount at `/srv/homelab-media` and gates every media writer (Jellyfin,
+   Radarr, Sonarr, qBittorrent, Bazarr) and the media-directory initializer on
+   it. Application state stays on the SD. Test that boot and Access SSH work
+   without the USB disk and that the SD media tree receives no writes from
+   these units while the mount is absent.
 4. With explicit deployment approval and a verified rollback path, test the
    candidate. Confirm the mounted UUID, filesystem identity for downloads
    and both libraries, hardlink creation and permissions under the actual
    service users. Verify Jellyfin still finds the libraries. For rollback, stop
    the writers and unmount the USB before starting the previous configuration
    against the retained SD tree. Copy back any new data explicitly if needed.
+
+Migration was executed on 2026-12-27: writers were stopped, the SD media tree
+was copied to the USB staging mount with
+`rsync -aHAX --numeric-ids` (12,377,340,195 bytes transferred, hardlinks
+preserved), the checksum dry-run with `--dry-run --checksum
+--itemize-changes` returned no changes, and the staging mount was unmounted.
+`homelab-pi-jellyfin-usb` was activated as generation 22 with the writer
+gating, mounting `/dev/sda1` at `/srv/homelab-media` (`rw,noatime`). Radarr
+imported Brazil at 2026-12-27 11:15 CET into the USB library; Jellyfin saw the
+movie after a library refresh with embedded French subtitle stream `fra`.
+Daaaaaalí! kept its hardlink (inode link count 2) across the move. The SD
+media copy remains untouched under the mount for rollback.
 
 ## Service users and permissions
 
@@ -98,11 +114,12 @@ own service groups and do not need media access. The Nixflix modules declare
 the service users, API fleets and reconciliation targets; native Bazarr uses
 the NixOS module and the same persistent state root.
 
-All web interfaces bind to loopback; no Nixflix reverse proxy or open firewall
-port is declared. Bazarr is explicitly bound to `127.0.0.1` instead of its
-upstream wildcard default. Jellyfin listens on the dedicated loopback address
-`10.201.0.2:8096` and Seerr on `10.201.0.3:5055`; the other web interfaces
-remain loopback-only. qBittorrent is loopback-only and uses
+Web interfaces keep loopback bindings; no Nixflix reverse proxy is declared.
+Bazarr is explicitly bound to `127.0.0.1` instead of its upstream wildcard
+default. Since 2026-12-27 Jellyfin binds all IPv4 interfaces (`0.0.0.0:8096`)
+and Seerr binds the dedicated WARP web address `10.201.0.2:5055`; on `end0`
+only Jellyfin TCP 8096 is allowed for local playback/casting, while Seerr and
+SSH remain unavailable from the LAN. qBittorrent is loopback-only and uses
 `LocalHostAuth = false` for the Arr integration as in the validated trial;
 exposing its UI or adding a browser password remains a hardening item.
 
@@ -315,30 +332,39 @@ targets (`jellyfin`, `radarr`, `sonarr`, `prowlarr`, `qbittorrent`, `seerr`,
 - The operator confirmed the browser rendering after a hard refresh was
   correct; no visual defects were reported.
 
-## Seerr private route
+## Private web route and local Jellyfin access
 
-Seerr binds to the dedicated loopback address `10.201.0.3` on TCP 5055. The Pi
-exposes only that address and port to the local connector through the firewall,
-matching the Jellyfin web route in [ADR 0004](decisions/0004-private-remote-access.md#seerr-web-route).
-Reaching it requires the `10.201.0.3/32` private route on the `Homelab Pi`
-tunnel and in the WARP split tunnel, which are managed in the Cloudflare control
-plane by the operator.
+Since 2026-12-27 the dedicated WARP web address is **`10.201.0.2`**. Jellyfin
+listens on `0.0.0.0:8096` and is reachable on `10.201.0.2:8096`; Seerr binds
+`10.201.0.2:5055`. The former `10.201.0.3` address and its rules were removed.
+The firewall accepts only loopback traffic to `10.201.0.2` TCP 8096 and 5055
+(plus established replies) and drops remaining traffic to that address. SSH
+remains on `10.201.0.1:22` only. The Cloudflare private route
+`10.201.0.2/32` already carries both ports; the operator must remove the
+obsolete `10.201.0.3/32` route and WARP split-tunnel entry from the Cloudflare
+control plane. See [ADR 0009](decisions/0009-local-jellyfin-and-web-address.md).
 
-Deployed on 2026-12-26 as generation 14
-(`/nix/store/8c3mz4w63b52v97dcqyjlmgnm44jb55y-nixos-system-homelab-pi-26.11.20261223.a70507a`)
-while the booted system remained generation 13
-(`/nix/store/5836asf4xmbzdkypxpcsracnb16if31p-nixos-system-homelab-pi-26.11.20261223.a70507a`).
-After the operator added the Cloudflare route and WARP entry:
+For Chromecast and direct local playback, `end0` allows TCP 8096 only to
+Jellyfin (`192.168.0.59:8096`), with application authentication still
+required. No UDP 7359 discovery or mDNS/Avahi is declared: Chromecast uses
+hard-coded DNS and cannot resolve `.local` names, so local URLs use the
+LAN IP and the router should keep a DHCP reservation for `192.168.0.59`.
+AirPlay from an iPhone/Mac to a TV only needs the sender to reach Jellyfin
+over the LAN. Seerr stays WARP-only.
 
-- `seerr.service` and `seerr-ready.target` are active and Seerr logs
-  `Server ready on 10.201.0.3 port 5055`; `127.0.0.1:5055` no longer listens.
-- The firewall accepts only loopback traffic to `10.201.0.3:5055` and replies;
-  the remaining traffic to that address is dropped.
-- From the enrolled Mac with WARP, `http://10.201.0.3:5055/api/v1/settings/public`
-  returned HTTP 200; TCP 22 and 8096 on `10.201.0.3` timed out, while Jellyfin
-  on `10.201.0.2:8096` still returned HTTP 200.
-- All readiness targets, `cloudflared-homelab-pi.service`, `sshd.service`,
-  `bazarr.service` and `firewall.service` were active with no failed units.
+Verified on 2026-12-27 as generation 23
+(`/nix/store/k462lvzsv77w9k4jb3ryb0ck69119904-nixos-system-homelab-pi-26.11.20261223.a70507a`):
+`ss` showed `0.0.0.0:8096` and `10.201.0.2:5055`, the `.3` address no longer
+answers, Seerr's Jellyfin hostname updated to `127.0.0.1:8096`, and all
+readiness targets and services were active with no failed units.
+
+- Local LAN: `http://192.168.0.59:8096` returned HTTP 200; TCP 5055 and 22 on
+  `192.168.0.59` timed out.
+- WARP: `http://10.201.0.2:8096` and `http://10.201.0.2:5055` returned HTTP
+  200; TCP 22 on `10.201.0.2` timed out.
+- Generation 23 is active; generation 13 remains shown as booted until the
+  next reboot, which will boot the newest generation with the USB mount and
+  network rules. Generation 21 remains the SD-only rollback configuration.
 
 ## Encrypted credentials
 
@@ -459,7 +485,8 @@ readiness targets are active and systemd reported zero failed units.
   1.6–1.7 GiB used of 3.7 GiB (2.0–2.1 GiB available), SD storage was
   7.1–7.2 GiB used of 30 GiB (21 GiB available) and no swap was in use. No
   additional mounts, swap or tuning were declared for this workload; the USB
-  media candidate remains unmounted pending the SMART verification.
+  media candidate was unmounted pending SMART verification at that time (it
+  was validated and migrated on 2026-12-27; see the migration results above).
 - The encrypted state backup was tested twice. It produced a 100 MB
   age-encrypted archive containing both `/var/lib/homelab-media` and
   `/var/lib/recyclarr`, decrypted to the expected path list without any

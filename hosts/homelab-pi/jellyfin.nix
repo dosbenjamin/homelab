@@ -7,6 +7,8 @@
 let
   webAddress = "10.201.0.2";
   webPort = toString config.nixflix.jellyfin.network.internalHttpPort;
+  seerrEnabled = config.nixflix.seerr.enable or false;
+  seerrPort = toString (config.nixflix.seerr.port or 5055);
   dataRoot = "/srv/homelab-media";
   secretsFile = ../../secrets/jellyfin.json;
   inherit (config.sops) secrets;
@@ -44,10 +46,9 @@ in
         jellyfin = {
           enable = true;
           openFirewall = false;
-          network.localNetworkAddresses = [
-            "127.0.0.1"
-            webAddress
-          ];
+          # Bind IPv4 all-interfaces so LAN clients (including Chromecast) and
+          # the WARP connector can reach Jellyfin; firewall rules scope access.
+          network.localNetworkAddresses = [ ];
           apiKey._secret = secrets.media-jellyfin-api.path;
           users.admin = {
             password._secret = secrets.media-jellyfin-admin.path;
@@ -73,12 +74,18 @@ in
         }
       ];
 
-      # The connector is local. Accept Jellyfin connections and their replies
-      # on loopback before dropping other traffic to the pilot address.
+      # The connector is local. Accept Jellyfin and Seerr connections and their
+      # replies on loopback before dropping other traffic to the WARP web address.
+      # LAN access is limited to Jellyfin HTTP on end0 (Chromecast/direct LAN).
+      networking.firewall.interfaces.end0.allowedTCPPorts = [ 8096 ];
       networking.firewall.extraCommands = ''
         iptables -I nixos-fw 1 -d ${webAddress} -j DROP
         iptables -I nixos-fw 1 -i lo -d ${webAddress} -p tcp --sport ${webPort} -m conntrack --ctstate ESTABLISHED -j ACCEPT
         iptables -I nixos-fw 1 -i lo -d ${webAddress} -p tcp --dport ${webPort} -j ACCEPT
+      ''
+      + lib.optionalString seerrEnabled ''
+        iptables -I nixos-fw 1 -i lo -d ${webAddress} -p tcp --sport ${seerrPort} -m conntrack --ctstate ESTABLISHED -j ACCEPT
+        iptables -I nixos-fw 1 -i lo -d ${webAddress} -p tcp --dport ${seerrPort} -j ACCEPT
       '';
 
       systemd.services.jellyfin = {

@@ -83,6 +83,7 @@ Building an `aarch64-linux` image on macOS requires a configured Linux builder (
 - [Architecture](docs/architecture.md)
 - [Media stack configuration](docs/media-stack.md)
 - [Language profiles for VOSTFR and VF requests](docs/decisions/0008-language-profiles.md)
+- [Local Jellyfin access and consolidated web address](docs/decisions/0009-local-jellyfin-and-web-address.md)
 - [Installation and recovery](docs/installation-and-recovery.md)
 - [Architecture decision records](docs/decisions)
 - [Roadmap](ROADMAP.md)

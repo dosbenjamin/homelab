@@ -8,9 +8,6 @@ let
   inherit (config.nixflix.globals.libraryOwner) user group;
   secretsFile = ../../secrets/media-stack.json;
   secretPath = name: config.sops.secrets.${name}.path;
-  # Dedicated loopback address for Seerr over the private Cloudflare route.
-  seerrWebAddress = "10.201.0.3";
-  seerrPort = toString config.nixflix.seerr.port;
 in
 {
   imports = [
@@ -122,9 +119,9 @@ in
     };
     seerr = {
       enable = true;
-      # Reachable only on the dedicated loopback address through the private
-      # Cloudflare route; no LAN or wildcard listener is declared.
-      bindAddress = seerrWebAddress;
+      # Shared with Jellyfin on the dedicated WARP web address; reachable only
+      # through the Cloudflare private route on loopback, never from the LAN.
+      bindAddress = "10.201.0.2";
       apiKey._secret = secretPath "media-seerr-api";
       radarr.Radarr = {
         apiKey._secret = secretPath "media-radarr-api";
@@ -245,21 +242,6 @@ in
     };
   };
   users.users.bazarr.extraGroups = [ group ];
-
-  networking.interfaces.lo.ipv4.addresses = [
-    {
-      address = seerrWebAddress;
-      prefixLength = 32;
-    }
-  ];
-
-  # Insert ahead of the generic loopback accept, like the Jellyfin web route:
-  # only the local connector and host services may reach Seerr on TCP 5055.
-  networking.firewall.extraCommands = ''
-    iptables -I nixos-fw 1 -d ${seerrWebAddress} -j DROP
-    iptables -I nixos-fw 1 -i lo -d ${seerrWebAddress} -p tcp --sport ${seerrPort} -m conntrack --ctstate ESTABLISHED -j ACCEPT
-    iptables -I nixos-fw 1 -i lo -d ${seerrWebAddress} -p tcp --dport ${seerrPort} -j ACCEPT
-  '';
 
   systemd.services.seerr = {
     requires = [
