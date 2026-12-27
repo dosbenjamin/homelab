@@ -70,8 +70,62 @@ ssh benjamin@10.201.0.1 'sudo -n cat /run/homelab-health/status.json'
 ssh benjamin@10.201.0.1 'sudo -n journalctl -u homelab-health.service -n 20 --no-pager'
 ```
 
-Notification delivery is deliberately not configured yet; the dashboard
-health tile and this status file are the current detection surface.
+### Telegram error notifications
+
+Telegram alerts are optional and use a dedicated encrypted manifest,
+`secrets/telegram.json`, with two keys:
+
+- `bot-token` — token from `@BotFather`
+- `chat-id` — private chat ID between the operator and the bot
+
+The feature is enabled when that manifest exists. The token and chat ID are
+rendered into a root-only environment file; messages are sent with HTTPS to
+`api.telegram.org` using plain text and no link previews.
+
+Create the bot in Telegram, send it a message from the private chat, then
+run from the Mac checkout:
+
+```sh
+nix shell --inputs-from . nixpkgs#sops -c \
+  ./scripts/create-telegram-secrets.sh
+git add secrets/telegram.json
+```
+
+The helper can query `getUpdates` to list candidate chat IDs if you do not
+know it yet. Deploy afterwards, then send a test message:
+
+```sh
+ssh benjamin@10.201.0.1 'sudo -n systemctl start homelab-telegram-test.service'
+```
+
+Behaviour:
+
+- Only **errors** trigger Telegram messages. Warning-only changes stay on
+  Homepage and in `/run/homelab-health/status.json`.
+- The last successfully notified error set is stored in
+  `/var/lib/homelab-notify/state.json` (root-only).
+- A message is sent when a new error appears, when the error set changes, or
+  when all errors clear; identical errors do not repeat every minute.
+- A failed send leaves the state unchanged so the next health cycle retries.
+- Messages include `http://10.201.0.2:3000`; WARP is assumed active on the
+  phone.
+- If the Restic backup service fails, `homelab-backup-failure-notify.service`
+  sends an immediate alert with instructions to inspect
+  `sudo journalctl -u restic-backups-homelab-state.service` on the Pi.
+
+Limits: if the Pi or its Internet connection is down, no Telegram alert can
+be sent; warnings are not paged; and Telegram is an external third party, so
+messages contain only technical diagnostics, never secrets or media titles.
+
+Telegram notifications were activated on `homelab-pi-jellyfin-usb` generation
+28 on 2026-12-27 (the booted generation remains 26 until the next reboot).
+`homelab-telegram-test.service` succeeded, and the health state file recorded
+the initial Prowlarr error. A simulated `bazarr.service` failure sent a new
+error alert and, after recovery, partial-resolution messages for the stopped
+service and unreachable API; the state returned to the Prowlarr-only error.
+`homelab-backup-failure-notify.service` was started manually and succeeded,
+and `restic-backups-homelab-state.service` shows the `OnFailure` hook; no
+token values appeared in unit journals.
 
 ## Encrypted R2 backups
 

@@ -19,6 +19,7 @@ in
   imports = [
     ./backup.nix
     ./monitoring.nix
+    ./notifications.nix
   ];
 
   fileSystems.${dataRoot} = {

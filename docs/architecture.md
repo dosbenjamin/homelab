@@ -171,7 +171,7 @@ Per-request language selection (VF, VOSTFR, MULTI, with VFF/VFQ distinguished) i
 
 - Configuration changes are reviewed and validated in Git, then deployed deliberately.
 - NixOS generations provide rollback of the system closure; application state needs separate backups.
-- Lightweight monitoring uses a WARP-only Homepage dashboard, repository-owned systemd health checks and a local status endpoint; no heavy observability stack is assumed. See [observability and backups](observability-and-backups.md) and [ADR 0011](decisions/0011-observability-and-backups.md).
+- Lightweight monitoring uses a WARP-only Homepage dashboard, repository-owned systemd health checks and a local status endpoint; no heavy observability stack is assumed. Optional Telegram alerts cover errors and immediate backup failures; see [observability and backups](observability-and-backups.md), [ADR 0011](decisions/0011-observability-and-backups.md) and [ADR 0012](decisions/0012-telegram-error-notifications.md).
 - Restic sends encrypted application state (`/var/lib/homelab-media` and `/var/lib/recyclarr`) to a private Cloudflare R2 bucket, with a short local staging snapshot to keep SQLite-backed application state consistent. The media library and downloads are not backed up.
 - The Restic password and Pi age identity recovery material stay recoverable outside the Pi. Backups must be tested with a restore drill; disaster-recovery steps and current drill status are in [observability and backups](observability-and-backups.md).
 

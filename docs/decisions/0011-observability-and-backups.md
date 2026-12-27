@@ -35,8 +35,8 @@ UIs do not need to be exposed. Cloudflare R2 was chosen as the backup target.
   capacity, USB mount presence, SMART health, systemd units, service HTTP/API
   health, Arr health warnings and backup freshness. It writes a status file
   served on `127.0.0.1:8099`; Homepage displays the summary and marks the
-  health tile unhealthy when a check fails. Notification delivery is deferred
-  and will be added later.
+  health tile unhealthy when a check fails. Telegram error notifications and
+  immediate backup-failure alerts are defined in [ADR 0012](0012-telegram-error-notifications.md).
 - Use native NixOS Restic backups to Cloudflare R2 with client-side
   encryption. Back up `/var/lib/homelab-media` and `/var/lib/recyclarr`,
   taking a local online snapshot (SQLite online backup for databases and

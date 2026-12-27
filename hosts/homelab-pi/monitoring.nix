@@ -9,7 +9,10 @@ let
   homepagePort = 3000;
   healthHttpPort = 8099;
   healthDirectory = "/run/homelab-health";
+  notifyDirectory = "/var/lib/homelab-notify";
   backupEnabled = builtins.pathExists ../../secrets/backup.json;
+  telegramEnabled = builtins.pathExists ../../secrets/telegram.json;
+  telegramSender = import ./telegram-sender.nix { inherit pkgs; };
   monitoringEnv = config.sops.templates."homelab-monitoring.env";
 
   healthCheck = pkgs.writeScriptBin "homelab-health-check" ''
@@ -18,6 +21,7 @@ let
     import json
     import os
     import shutil
+    import socket
     import subprocess
     import time
     import urllib.error
@@ -27,6 +31,8 @@ let
     STATUS_DIR = Path("${healthDirectory}")
     STATUS_FILE = STATUS_DIR / "status.json"
     SMART_CACHE = STATUS_DIR / "smart.json"
+    NOTIFY_STATE = Path("${notifyDirectory}/state.json")
+    NOTIFY_ENABLED = os.environ.get("HOMELAB_TELEGRAM_NOTIFY") == "1"
     BACKUP_MARKER = Path("/var/lib/homelab-backup/last-success")
     BACKUP_ENABLED = os.environ.get("HOMELAB_BACKUP_ENABLED") == "1"
     BACKUP_WARN_HOURS = 26.0
@@ -281,6 +287,125 @@ let
         return label
 
 
+    def send_telegram(message):
+        sender = os.environ.get("HOMELAB_TELEGRAM_SEND", "")
+        if not sender:
+            print("homelab-health: telegram sender missing")
+            return False
+        try:
+            result = subprocess.run(
+                [sender],
+                input=message,
+                text=True,
+                capture_output=True,
+                timeout=20,
+                check=False,
+            )
+        except Exception as exc:
+            print("homelab-health: telegram send failed: " + str(exc))
+            return False
+        if result.returncode != 0:
+            detail = (result.stderr or "").strip().splitlines()
+            print(
+                "homelab-health: telegram send failed: "
+                + (detail[-1] if detail else "exit " + str(result.returncode))
+            )
+            return False
+        return True
+
+
+    def load_notification_errors():
+        try:
+            data = json.loads(NOTIFY_STATE.read_text())
+            errors = data.get("errors", [])
+            if isinstance(errors, list):
+                return sorted(set(str(item) for item in errors))
+        except Exception:
+            pass
+        return []
+
+
+    def save_notification_errors(errors):
+        try:
+            NOTIFY_STATE.parent.mkdir(parents=True, exist_ok=True)
+            temporary = NOTIFY_STATE.with_suffix(".tmp")
+            temporary.write_text(
+                json.dumps(
+                    {
+                        "errors": sorted(errors),
+                        "updated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(
+                            timespec="seconds"
+                        ),
+                    },
+                    indent=2,
+                    sort_keys=True,
+                )
+                + "\n"
+            )
+            os.chmod(temporary, 0o600)
+            os.replace(temporary, NOTIFY_STATE)
+        except OSError as exc:
+            print("homelab-health: notification state write failed: " + str(exc))
+
+
+    def notify_errors(payload, issues):
+        if not NOTIFY_ENABLED:
+            return
+        current = sorted(
+            set(
+                issue["check"] + ": " + issue["message"]
+                for issue in issues
+                if issue["severity"] == "error"
+            )
+        )
+        previous = load_notification_errors()
+        if current == previous:
+            return
+        new_errors = sorted(set(current) - set(previous))
+        resolved = sorted(set(previous) - set(current))
+        hostname = socket.gethostname()
+        stamp = datetime.datetime.now().astimezone().strftime("%Y-%m-%d %H:%M %Z")
+        if not current and previous:
+            message = (
+                "["
+                + hostname
+                + "] ERREUR RESOLUE ("
+                + stamp
+                + ")\nAucune erreur en cours ("
+                + str(payload["warnings"])
+                + " avertissements restants).\nDashboard : http://10.201.0.2:3000\n"
+            )
+            if send_telegram(message):
+                save_notification_errors([])
+            return
+        if not new_errors:
+            lines = ["[" + hostname + "] ERREUR RESOLUE PARTIELLEMENT (" + stamp + ")"]
+            lines.append("Problemes resolus :")
+            lines.extend("- " + item for item in resolved)
+            lines.append("Erreurs en cours (" + str(len(current)) + ") :")
+            lines.extend("- " + item for item in current)
+            lines.append("Dashboard : http://10.201.0.2:3000")
+            if send_telegram("\n".join(lines) + "\n"):
+                save_notification_errors(current)
+            return
+        lines = ["[" + hostname + "] ERREUR (" + stamp + ")"]
+        if new_errors == current and not resolved:
+            lines.append("Erreurs en cours (" + str(len(current)) + ") :")
+            lines.extend("- " + item for item in current)
+        else:
+            if new_errors:
+                lines.append("Nouveaux problemes :")
+                lines.extend("- " + item for item in new_errors)
+            if resolved:
+                lines.append("Resolus :")
+                lines.extend("- " + item for item in resolved)
+            lines.append("Erreurs en cours (" + str(len(current)) + ") :")
+            lines.extend("- " + item for item in current)
+        lines.append("Dashboard : http://10.201.0.2:3000")
+        if send_telegram("\n".join(lines) + "\n"):
+            save_notification_errors(current)
+
+
     def main():
         issues = []
         temperature = check_temperature(issues)
@@ -319,6 +444,10 @@ let
         os.chmod(temporary, 0o644)
         os.replace(temporary, STATUS_FILE)
         print("homelab-health: " + status + " (" + str(errors) + " erreurs, " + str(warnings) + " avertissements)")
+        try:
+            notify_errors(payload, issues)
+        except Exception as exc:
+            print("homelab-health: notification error: " + str(exc))
 
 
     if __name__ == "__main__":
@@ -661,16 +790,21 @@ in
     ];
     environment = {
       HOMELAB_BACKUP_ENABLED = if backupEnabled then "1" else "0";
+      HOMELAB_TELEGRAM_NOTIFY = if telegramEnabled then "1" else "0";
+      HOMELAB_TELEGRAM_SEND = "${telegramSender}/bin/homelab-telegram-send";
     };
     serviceConfig = {
       Type = "oneshot";
       ExecStart = "${healthCheck}/bin/homelab-health-check";
-      EnvironmentFile = monitoringEnv.path;
-      TimeoutStartSec = "60s";
+      EnvironmentFile = [
+        monitoringEnv.path
+      ]
+      ++ lib.optional telegramEnabled config.sops.templates."homelab-telegram.env".path;
+      TimeoutStartSec = "90s";
       PrivateTmp = true;
       ProtectHome = true;
       ProtectSystem = "strict";
-      ReadWritePaths = [ healthDirectory ];
+      ReadWritePaths = [ healthDirectory ] ++ lib.optional telegramEnabled notifyDirectory;
       NoNewPrivileges = true;
     };
   };
