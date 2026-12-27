@@ -7,6 +7,7 @@ let
   publicIndexers = [
     "YTS"
     "Torrent9"
+    "World-torrent"
     "The Pirate Bay"
     "LimeTorrents"
   ];
@@ -15,16 +16,14 @@ in
   # Operator-authorized public and free indexers only: no accounts, API keys or
   # private-tracker credentials. Prowlarr reconciles this exact list and syncs
   # it to the enabled Radarr and Sonarr applications.
-  nixflix.prowlarr.config.indexers =
-    map (name: { inherit name; }) publicIndexers
-    ++ [
-      # EZTV answers behind Cloudflare; the shared tag routes it through the
-      # local FlareSolverr proxy. Untagged Radarr/Sonarr still receive it.
-      {
-        name = "EZTV";
-        tags = [ "flaresolverr" ];
-      }
-    ];
+  nixflix.prowlarr.config.indexers = map (name: { inherit name; }) publicIndexers ++ [
+    # EZTV answers behind Cloudflare; the shared tag routes it through the
+    # local FlareSolverr proxy. Untagged Radarr/Sonarr still receive it.
+    {
+      name = "EZTV";
+      tags = [ "flaresolverr" ];
+    }
+  ];
 
   # 1337x is intentionally absent: the Pi's DNS resolves the definition's
   # base URLs to a national block page with a mismatched TLS certificate.

@@ -50,4 +50,6 @@ VOSTFR, and wants 4K only through separate profiles selected manually.
 - Official French 4K templates are synced by Recyclarr and create/update
   profiles 10 (`VOSTFR 4K`) and 11 (`VF 4K`) in Radarr and Sonarr.
 - French indexer availability is still the main constraint; profile changes
-  alone cannot create VF releases that are absent from the indexers.
+  alone cannot create VF releases that are absent from the indexers. After
+  explicit authorization, the public French indexer `World-torrent` was added
+  and synced to Radarr and Sonarr; private French indexers remain unauthorised.

@@ -145,9 +145,14 @@ Nixflix reconciles the service connections from the enabled services:
   API keys; see [Subtitles and playback preferences](#subtitles-and-playback-preferences).
 
 The production indexers are the operator-authorized public and free sources in
-`hosts/homelab-pi/public-indexers.nix`: `YTS`, `Torrent9`, `The Pirate Bay`,
-`LimeTorrents` and `EZTV`. They need no accounts, API keys or tracker
-credentials. `EZTV` is tagged `flaresolverr` and reconciled with the local
+`hosts/homelab-pi/public-indexers.nix`: `YTS`, `Torrent9`, `World-torrent`,
+`The Pirate Bay`, `LimeTorrents` and `EZTV`. They need no accounts, API keys
+or tracker credentials. `World-torrent` was explicitly authorized and added
+on 2026-12-27 after the public French-indexer inventory; it was created by the
+Prowlarr reconciliation and synced automatically to Radarr and Sonarr. Test
+queries returned French/multi releases (e.g. searching `Reine des neiges 2`
+returned `Frozen.2.2019.MULTi.1080p.BluRay...` and
+`Frozen.2.2019.FRENCH.720p.BluRay...`). `EZTV` is tagged `flaresolverr` and reconciled with the local
 FlareSolverr proxy because Cloudflare blocks direct requests. `1337x` is
 deliberately absent: the Pi's DNS resolves the definition's base URLs to a
 national block page with a mismatched TLS certificate. Add another source only
@@ -291,8 +296,9 @@ ssh benjamin@10.201.0.1 'sudo -n homelab-media-diagnose series "<titre>"'
 
 It lists the current profile, release count, rejection reasons, French/multi
 candidates and approved releases for the current profile. Adding French
-indexers requires explicit operator approval; Prowlarr currently still reports
-the EZTV definition error and several indexer availability warnings.
+indexers requires explicit operator approval; `World-torrent` is the only new
+public French indexer approved so far. Prowlarr still reports the EZTV
+definition error and several indexer availability warnings.
 
 ## M5 end-to-end verification (2026-12-27)
 
