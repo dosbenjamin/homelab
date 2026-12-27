@@ -53,13 +53,17 @@ Pre-migration checks found a clean, never-mounted ext4 filesystem with
 negotiated USB SuperSpeed at 5 Gbit/s. SMART attributes were readable
 through the enclosure, but the overall ATA status response was incomplete.
 The drive reported 56,616 power-on hours and zero reallocated, pending or
-offline-uncorrectable sectors. Both extended SMART tests through the current
-enclosure ended with `Aborted by host` at 90% remaining. The first attempt
-had no matching USB reset or disk I/O error in the kernel log. Verify the
-drive with a connection that supports its SMART self-tests before migrating.
-Check the result using
+offline-uncorrectable sectors. On this Intenso enclosure the extended SMART
+test repeatedly ended with `Aborted by host` at 90% remaining after 6–11
+minutes; disabling USB3 U1/U2 was not possible at runtime. Polling SMART
+status every 60 s during the test kept the bridge active and the extended
+offline test then completed without error on 2026-12-27 at 04:26:55
+(`Completed without error`, `PASSED`, zero reallocated/pending/uncorrectable
+sectors). A short offline test also completed without error, and a full
+read-only `badblocks -b 4096 -sv` pass finished on 2026-12-27 at 00:40 with
+`Pass completed, 0 bad blocks found`. Verify any new result using
 `smartctl -c -l selftest -d sat` as root against
-`/dev/disk/by-id/ata-ST2000DM001-1CH164_Z1E66CLJ`. The top extended test
+`/dev/disk/by-id/ata-ST2000DM001-1CH164_Z1E66CLJ`; the top extended test
 entry must show `Completed without error`.
 At cutover, use `noatime` for the media mount to avoid access-time writes
 during reads. Keep ext4 journaling and the other performance defaults.
