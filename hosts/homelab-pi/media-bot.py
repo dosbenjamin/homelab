@@ -1060,7 +1060,7 @@ def help_text():
         "/request <title> [profile] [seasons] - search Seerr/TMDB, choose result and confirm a Seerr request.\n"
         "  Profiles: vostfr (default), vf, vostfr4k, vf4k. Series seasons: e.g. 1,2 or all.\n"
         "/status [title] - show Seerr, Radarr/Sonarr, qBittorrent and Jellyfin status.\n"
-        "/find <title> [profile] [season] - localized Prowlarr search fallback; shows MATCHES PROFILE / PROFILE RELAXED / BYPASS REQUIRED.\n"
+        "/find <title> [profile] [season] - localized Prowlarr fallback after a Seerr /request; shows MATCHES PROFILE / PROFILE RELAXED / BYPASS REQUIRED.\n"
         "/diagnose <title> - show Radarr/Sonarr release search rejection reasons.\n"
         "/confirm / /cancel - confirm or cancel the current pending action.\n"
         "/help - this help.\n\n"
@@ -1561,9 +1561,32 @@ def cmd_find(chat_id, args):
         if season is None:
             send_message("Please specify a season number for series /find, e.g. /find The Bear vf 1")
             return
+    existing_requests = request_matches(seerr_requests(), media_type, tmdb_id)
+    if not existing_requests:
+        send_message(
+            "No Seerr request found for this title. Use /request first; "
+            "/find is only the localized fallback once Seerr tracks the request."
+        )
+        return
+    if media_type == "tv":
+        requested_seasons = set()
+        for req in existing_requests:
+            for season_entry in req.get("seasons") or []:
+                number = season_entry.get("seasonNumber") if isinstance(season_entry, dict) else season_entry
+                if isinstance(number, int):
+                    requested_seasons.add(number)
+        if requested_seasons and season not in requested_seasons:
+            send_message(
+                "Season %d is not requested in Seerr. Use /request first to request that season."
+                % season
+            )
+            return
     arr_item = resolve_media(result)
     if arr_item is None:
-        send_message("No existing Radarr/Sonarr entry found. Use /request first so the request is tracked in Seerr.")
+        send_message(
+            "The Seerr request exists, but no Radarr/Sonarr entry is present yet. "
+            "Wait for approval/addition or check /status."
+        )
         return
     chosen_profile = profile_key or "vostfr"
     send_message("Searching Prowlarr with localized titles for %s — profile %s%s..." % (
@@ -1721,6 +1744,12 @@ def grab_candidate(pid, chat_id):
         return
     release, assessment = pending["candidate"]
     media_type = pending["media_type"]
+    if not request_matches(seerr_requests(), media_type, pending["tmdb_id"]):
+        send_message(
+            "No Seerr request exists for this title anymore; grab cancelled. "
+            "Use /request first."
+        )
+        return
     category = "radarr" if media_type == "movie" else "sonarr"
     existing = next(
         (

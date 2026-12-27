@@ -332,8 +332,9 @@ Commands:
 - `/status [title]` — print Seerr request/media status, Radarr/Sonarr library
   and queue state, qBittorrent progress and pending bot grabs.
 - `/find <title> [profile] [season]` — fallback localized Prowlarr search
-  using alternate titles, Roman/Arabic numeral variants (`II`/`2`) and
-  with/without-year variants, strictly matched to the target title/year.
+  (requires an existing Seerr request from `/request`, including the season
+  for series) using alternate titles, Roman/Arabic numeral variants (`II`/`2`)
+  and with/without-year variants, strictly matched to the target title/year.
   Each candidate shows `MATCHES PROFILE`, `PROFILE RELAXED` (e.g. 720p
   fallback) or `BYPASS REQUIRED` with reasons (language, quality, FR LQ group,
   size, seeders, ambiguous MULTI, codec). Series `/find` requires a season

@@ -38,6 +38,9 @@ credentials:
 - `/find <title> [profile] [season]`: localized Prowlarr fallback search using
   title variants from Radarr/Sonarr metadata, Roman/Arabic numeral conversion,
   with/without-year variants and strict matching against the target title.
+  It requires an existing Seerr request created with `/request` first (and,
+  for series, a requested season); manual grabs are also rejected if that
+  Seerr request no longer exists.
   Results are labelled `MATCHES PROFILE`, `PROFILE RELAXED` or
   `BYPASS REQUIRED` with explicit reasons (language, quality/fallback, FR LQ
   group, size, seeders, ambiguous MULTI, codec).
