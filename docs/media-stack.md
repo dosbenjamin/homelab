@@ -300,6 +300,52 @@ indexers requires explicit operator approval; `World-torrent` is the only new
 public French indexer approved so far. Prowlarr still reports the EZTV
 definition error and several indexer availability warnings.
 
+## Deterministic Telegram media bot
+
+The dedicated Telegram bot is defined in `hosts/homelab-pi/media-bot.nix`
+(Python script `media-bot.py`) and follows
+[ADR 0014](decisions/0014-deterministic-telegram-media-bot.md). It has no AI
+or model credentials, runs as a DynamicUser systemd service with outbound
+Telegram long polling only, and accepts commands only from its configured
+chat ID. Commands and replies are English.
+
+Create a dedicated bot (for example username `benjamin_homelab_media_bot`) in
+`@BotFather`, send it a private message, then from the Mac checkout run:
+
+```sh
+nix shell --inputs-from . nixpkgs#sops -c \
+  ./scripts/create-media-bot-secrets.sh
+git add secrets/media-bot.json
+```
+
+The service is enabled by `secrets/media-bot.json` and injected with Seerr,
+Prowlarr, Radarr, Sonarr and qBittorrent credentials through a root-only
+rendered environment file.
+
+Commands:
+
+- `/request <title> [vostfr|vf|vostfr4k|vf4k] [seasons]` — search Seerr/TMDB,
+  rank localized results, choose a result and profile, select series seasons
+  (missing seasons preselected, `All missing` shortcut), confirm, then create
+  the official Seerr request. Default profile is `VOSTFR 1080p`; series
+  seasons can be e.g. `1,2` or `all`.
+- `/status [title]` — print Seerr request/media status, Radarr/Sonarr library
+  and queue state, qBittorrent progress and pending bot grabs.
+- `/find <title> [profile] [season]` — fallback localized Prowlarr search
+  using alternate titles, Roman/Arabic numeral variants (`II`/`2`) and
+  with/without-year variants, strictly matched to the target title/year.
+  Each candidate shows `MATCHES PROFILE`, `PROFILE RELAXED` (e.g. 720p
+  fallback) or `BYPASS REQUIRED` with reasons (language, quality, FR LQ group,
+  size, seeders, ambiguous MULTI, codec). Series `/find` requires a season
+  number and matches season packs. Selecting a release requires confirmation;
+  bypass releases require a second explicit confirmation before a qBittorrent
+  grab in the `radarr`/`sonarr` category and tracking to import.
+- `/diagnose <title>` — Radarr/Sonarr release-search rejection summary.
+- `/confirm`, `/cancel`, `/help`.
+
+The command `sudo -n homelab-media-bot --once "<command>"` on the Pi runs one
+command without Telegram for diagnostics.
+
 ## M5 end-to-end verification (2026-12-27)
 
 Two requests were made through Seerr to validate both language profiles:

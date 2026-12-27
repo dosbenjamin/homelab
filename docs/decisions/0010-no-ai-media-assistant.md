@@ -1,6 +1,6 @@
 # 0010: No AI media assistant
 
-- Status: Accepted
+- Status: Superseded by [0014](0014-deterministic-telegram-media-bot.md)
 - Date: 2026-12-27
 
 ## Context

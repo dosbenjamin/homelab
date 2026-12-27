@@ -18,6 +18,7 @@ in
 {
   imports = [
     ./backup.nix
+    ./media-bot.nix
     ./media-diagnose.nix
     ./monitoring.nix
     ./notifications.nix
