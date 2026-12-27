@@ -149,17 +149,118 @@ in
         # French TRaSH quality profiles: VOSTFR is the Seerr default and VF is
         # the alternative. VFF/VF2 score above VFQ for VF requests.
         radarr.radarr = {
-          quality_definition.type = "movie";
+          # Keep 1080p preferred but allow smaller 1080p/720p releases as
+          # fallbacks; sizes are MB per minute of runtime.
+          quality_definition = {
+            type = "movie";
+            qualities = [
+              {
+                name = "Bluray-1080p";
+                min = 15;
+              }
+              {
+                name = "WEBDL-1080p";
+                min = 5;
+              }
+              {
+                name = "WEBRip-1080p";
+                min = 5;
+              }
+              {
+                name = "Bluray-720p";
+                min = 8;
+              }
+              {
+                name = "WEBDL-720p";
+                min = 3;
+              }
+              {
+                name = "WEBRip-720p";
+                min = 3;
+              }
+            ];
+          };
           quality_profiles = lib.mkForce [
             {
               trash_id = "1addc08c4232bc2617684d517df15f75"; # [French VOSTFR] HD Bluray + WEB
               name = "VOSTFR 1080p";
               reset_unmatched_scores.enabled = true;
+              # 1080p remains first; Bluray/WEB 720p are fallbacks.
+              qualities = [
+                {
+                  name = "Bluray|WEB 1080p";
+                  qualities = [
+                    "WEBDL-1080p"
+                    "WEBRip-1080p"
+                    "Bluray-1080p"
+                  ];
+                }
+                {
+                  name = "Bluray-720p";
+                }
+                {
+                  name = "WEB 720p";
+                  qualities = [
+                    "WEBDL-720p"
+                    "WEBRip-720p"
+                  ];
+                }
+              ];
             }
             {
               trash_id = "500ecc23572575511fd81893777d1e06"; # [French MULTi.VF] HD Bluray + WEB
               name = "VF 1080p";
               reset_unmatched_scores.enabled = true;
+              qualities = [
+                {
+                  name = "Bluray|WEB 1080p";
+                  qualities = [
+                    "WEBDL-1080p"
+                    "WEBRip-1080p"
+                    "Bluray-1080p"
+                  ];
+                }
+                {
+                  name = "Bluray-720p";
+                }
+                {
+                  name = "WEB 720p";
+                  qualities = [
+                    "WEBDL-720p"
+                    "WEBRip-720p"
+                  ];
+                }
+              ];
+            }
+            {
+              trash_id = "525bf0513e2ac22fe116e8d7bec0a6b5"; # [French VOSTFR] UHD Bluray + WEB
+              name = "VOSTFR 4K";
+              reset_unmatched_scores.enabled = true;
+              qualities = [
+                {
+                  name = "Bluray|WEB 2160p";
+                  qualities = [
+                    "WEBDL-2160p"
+                    "WEBRip-2160p"
+                    "Bluray-2160p"
+                  ];
+                }
+              ];
+            }
+            {
+              trash_id = "e64b266178c7f70e208f493f00e0e50a"; # [French MULTi.VF] UHD Bluray + WEB
+              name = "VF 4K";
+              reset_unmatched_scores.enabled = true;
+              qualities = [
+                {
+                  name = "Bluray|WEB 2160p";
+                  qualities = [
+                    "WEBDL-2160p"
+                    "WEBRip-2160p"
+                    "Bluray-2160p"
+                  ];
+                }
+              ];
             }
           ];
           custom_formats = [
@@ -171,6 +272,10 @@ in
               assign_scores_to = [
                 {
                   name = "VF 1080p";
+                  score = 101;
+                }
+                {
+                  name = "VF 4K";
                   score = 101;
                 }
               ];
@@ -189,6 +294,36 @@ in
               name = "VF 1080p";
               reset_unmatched_scores.enabled = true;
             }
+            {
+              trash_id = "d6252dce6af535107ed4b03e68052ae8"; # [French VOSTFR] UHD Bluray + WEB (2160p)
+              name = "VOSTFR 4K";
+              reset_unmatched_scores.enabled = true;
+              qualities = [
+                {
+                  name = "Bluray|WEB 2160p";
+                  qualities = [
+                    "WEBDL-2160p"
+                    "WEBRip-2160p"
+                    "Bluray-2160p"
+                  ];
+                }
+              ];
+            }
+            {
+              trash_id = "68c8b82ad2b7ea1941fce71eb56421c3"; # [French MULTi.VF] UHD Bluray + WEB (2160p)
+              name = "VF 4K";
+              reset_unmatched_scores.enabled = true;
+              qualities = [
+                {
+                  name = "Bluray|WEB 2160p";
+                  qualities = [
+                    "WEBDL-2160p"
+                    "WEBRip-2160p"
+                    "Bluray-2160p"
+                  ];
+                }
+              ];
+            }
           ];
           custom_formats = [
             {
@@ -199,6 +334,10 @@ in
               assign_scores_to = [
                 {
                   name = "VF 1080p";
+                  score = 101;
+                }
+                {
+                  name = "VF 4K";
                   score = 101;
                 }
               ];

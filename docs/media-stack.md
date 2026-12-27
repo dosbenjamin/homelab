@@ -261,7 +261,38 @@ Limitations: the choice is a quality profile, not a dedicated language field;
 the profile is fixed on an existing request and changing it requires manual
 arrangement; VFF/VFQ detection relies on release naming and indexer metadata;
 public/free indexers and subtitle providers have limited French coverage and
-provider rate limits; MULTi.VO, 4K and other Jellyfin users are out of scope.
+provider rate limits; MULTi.VO and other Jellyfin users are out of scope.
+
+## Flexible profiles and manual 4K fallback (2026-12-27)
+
+See [ADR 0013](decisions/0013-relaxed-french-profiles-and-manual-4k.md).
+`VOSTFR 1080p` remains the Seerr default; both 1080p profiles now allow
+`Bluray-720p` and the `WEB 720p` group as lower-priority fallbacks with lower
+minimum sizes (Radarr `quality_definition` overrides: `Bluray-1080p` 15,
+1080p WEB 5, `Bluray-720p` 8, 720p WEB 3 MB/min). The official TRaSH French UHD
+profiles are synchronized as manual profiles in Radarr and Sonarr:
+
+- `VOSTFR 4K` (Radarr profile 10, Sonarr profile 10) — only the
+  `Bluray|WEB 2160p` group is allowed;
+- `VF 4K` (Radarr profile 11, Sonarr profile 11) — only 2160p, with VFF/VF2
+  score 101.
+
+`VF 1080p` and `VF 4K` remain strict about French audio; 720p and 4K are never
+selected automatically. 2K/1440p is not a standard Radarr/Sonarr quality tier
+and has no separate profile. Seerr exposes all four profiles through its
+Radarr/Sonarr profile API; requests remain manual.
+
+A read-only diagnostic command is installed on the Pi:
+
+```sh
+ssh benjamin@10.201.0.1 'sudo -n homelab-media-diagnose movie "Frozen II"'
+ssh benjamin@10.201.0.1 'sudo -n homelab-media-diagnose series "<titre>"'
+```
+
+It lists the current profile, release count, rejection reasons, French/multi
+candidates and approved releases for the current profile. Adding French
+indexers requires explicit operator approval; Prowlarr currently still reports
+the EZTV definition error and several indexer availability warnings.
 
 ## M5 end-to-end verification (2026-12-27)
 

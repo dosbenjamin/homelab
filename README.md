@@ -90,6 +90,7 @@ Building an `aarch64-linux` image on macOS requires a configured Linux builder (
 - [Observability and backups](docs/observability-and-backups.md)
 - [Lightweight observability and encrypted R2 backups](docs/decisions/0011-observability-and-backups.md)
 - [Telegram error notifications](docs/decisions/0012-telegram-error-notifications.md)
+- [Relaxed French profiles and manual 4K profiles](docs/decisions/0013-relaxed-french-profiles-and-manual-4k.md)
 - [Language profiles for VOSTFR and VF requests](docs/decisions/0008-language-profiles.md)
 - [Local Jellyfin access and consolidated web address](docs/decisions/0009-local-jellyfin-and-web-address.md)
 - [Installation and recovery](docs/installation-and-recovery.md)
