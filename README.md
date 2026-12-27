@@ -1,6 +1,6 @@
 # homelab
 
-Personal, declarative, modular and AI-native self-hosted infrastructure, built on NixOS.
+Personal, declarative, modular self-hosted infrastructure, built on NixOS.
 
 The first use case is an automated media center (Jellyfin, the Arr applications, requests, subtitles and quality automation). The media center is one feature of the homelab, not its entire purpose.
 
@@ -30,7 +30,6 @@ See the [roadmap](ROADMAP.md).
 - Secrets encrypted with sops-nix and age, never stored in plaintext.
 - Private remote access through the existing Cloudflare Zero Trust organisation, using WARP/Cloudflare One Client and Tunnel private network routes limited to web panels and pages; privileged SSH access uses Cloudflare Access for Infrastructure. Public exposure is not the default.
 - Low-power operation and evidence-based tuning rather than speculative optimisation.
-- A future media assistant, separate from infrastructure automation and restricted to narrowly scoped tools.
 
 Detailed decisions and constraints are in [docs/architecture.md](docs/architecture.md) and [docs/decisions](docs/decisions).
 

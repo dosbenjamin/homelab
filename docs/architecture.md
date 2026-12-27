@@ -167,16 +167,6 @@ The orchestration decision is recorded in [ADR 0002](decisions/0002-media-stack-
 
 Per-request language selection (VF, VOSTFR, MULTI, with VFF/VFQ distinguished) is not provided reliably by stock Seerr. The design combines Radarr/Sonarr custom formats and profiles, language-aware acquisition, Bazarr subtitle profiles and a request mechanism that can carry the language choice. M5 implements two 1080p profiles, `VOSTFR 1080p` (Seerr default) and `VF 1080p` (VFF/VF2 preferred over VFQ), via TRaSH French guide definitions; see [ADR 0008](decisions/0008-language-profiles.md). MULTi.VO, 4K and duplicate Seerr server entries are out of scope for now.
 
-## AI media assistant
-
-The assistant is a later milestone and is architecturally separate from infrastructure automation.
-
-- It runs as an unprivileged service, separate from root-owned host automation.
-- It reaches media applications through narrow, explicitly defined tools or scoped APIs.
-- It has no root access, no unrestricted shell and no infrastructure secret store access.
-- Identity, authorization and the boundary between secrets and media APIs must be designed before selecting the model or integration.
-- Evaluate official Codex integrations, authentication methods, subscription limits, unattended execution and ARM64 compatibility before choosing an implementation.
-
 ## Operations, backup and recovery
 
 - Configuration changes are reviewed and validated in Git, then deployed deliberately.

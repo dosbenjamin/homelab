@@ -1,6 +1,6 @@
 # 0005: Boundary for the AI media assistant
 
-- Status: Accepted
+- Status: Superseded by [0010](0010-no-ai-media-assistant.md)
 - Date: 2026-12-25
 
 ## Context

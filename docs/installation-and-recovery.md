@@ -182,7 +182,7 @@ application state or media.
 - The media stack keeps persistent state under `/var/lib/homelab-media` and
   `/var/lib/recyclarr`; the encrypted state backup and restore procedure is in
   [media stack configuration](media-stack.md#backup-and-operational-procedures).
-  A full offsite restore drill remains in milestone M7.
+  A full offsite restore drill remains in milestone M6.
 
 ## Verified on homelab-pi (2026-12-25)
 
