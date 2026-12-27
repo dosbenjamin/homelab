@@ -342,7 +342,8 @@ The firewall accepts only loopback traffic to `10.201.0.2` TCP 8096 and 5055
 remains on `10.201.0.1:22` only. The Cloudflare private route
 `10.201.0.2/32` already carries both ports; the operator must remove the
 obsolete `10.201.0.3/32` route and WARP split-tunnel entry from the Cloudflare
-control plane. See [ADR 0009](decisions/0009-local-jellyfin-and-web-address.md).
+control plane; the operator removed that route on 2026-12-27. See
+[ADR 0009](decisions/0009-local-jellyfin-and-web-address.md).
 
 For Chromecast and direct local playback, `end0` allows TCP 8096 only to
 Jellyfin (`192.168.0.59:8096`), with application authentication still
@@ -361,7 +362,9 @@ readiness targets and services were active with no failed units.
 - Local LAN: `http://192.168.0.59:8096` returned HTTP 200; TCP 5055 and 22 on
   `192.168.0.59` timed out.
 - WARP: `http://10.201.0.2:8096` and `http://10.201.0.2:5055` returned HTTP
-  200; TCP 22 on `10.201.0.2` timed out.
+  200; TCP 22 on `10.201.0.2` timed out. The operator confirmed the three URLs
+  and Access SSH over WARP, LAN port 22 blocked, and `192.168.0.59:5055`
+  unreachable (timeout).
 - Generation 23 is active and booted after a reboot on 2026-12-27; the reboot
   brought up `/srv/homelab-media` from `/dev/sda1` (`rw,noatime`) and all
   readiness targets, services, Seerr and the connector active with no failed
