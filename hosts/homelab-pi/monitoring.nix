@@ -33,6 +33,8 @@ let
     SMART_CACHE = STATUS_DIR / "smart.json"
     NOTIFY_STATE = Path("${notifyDirectory}/state.json")
     NOTIFY_ENABLED = os.environ.get("HOMELAB_TELEGRAM_NOTIFY") == "1"
+    NOTIFY_BOOT_GRACE_SECONDS = 420
+    UPTIME_FILE = Path("/proc/uptime")
     BACKUP_MARKER = Path("/var/lib/homelab-backup/last-success")
     BACKUP_ENABLED = os.environ.get("HOMELAB_BACKUP_ENABLED") == "1"
     BACKUP_WARN_HOURS = 26.0
@@ -350,6 +352,12 @@ let
 
     def notify_errors(payload, issues):
         if not NOTIFY_ENABLED:
+            return
+        try:
+            uptime = float(UPTIME_FILE.read_text().split()[0])
+        except Exception:
+            uptime = None
+        if uptime is not None and uptime < NOTIFY_BOOT_GRACE_SECONDS:
             return
         current = sorted(
             set(

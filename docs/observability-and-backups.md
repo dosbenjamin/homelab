@@ -118,14 +118,21 @@ be sent; warnings are not paged; and Telegram is an external third party, so
 messages contain only technical diagnostics, never secrets or media titles.
 
 Telegram notifications were activated on `homelab-pi-jellyfin-usb` generation
-28 on 2026-12-27 (the booted generation remains 26 until the next reboot).
-`homelab-telegram-test.service` succeeded, and the health state file recorded
-the initial Prowlarr error. A simulated `bazarr.service` failure sent a new
-error alert and, after recovery, partial-resolution messages for the stopped
-service and unreachable API; the state returned to the Prowlarr-only error.
-`homelab-backup-failure-notify.service` was started manually and succeeded,
-and `restic-backups-homelab-state.service` shows the `OnFailure` hook; no
-token values appeared in unit journals.
+28 on 2026-12-27. `homelab-telegram-test.service` succeeded, and the health
+state file recorded the initial Prowlarr error. A simulated `bazarr.service`
+failure sent a new error alert and, after recovery, partial-resolution
+messages for the stopped service and unreachable API; the state returned to
+the Prowlarr-only error. `homelab-backup-failure-notify.service` was started
+manually and succeeded, and `restic-backups-homelab-state.service` shows the
+`OnFailure` hook; no token values appeared in unit journals.
+
+The first reboot exposed boot-time alert noise: the health timer ran before
+the media stack was ready and sent transient error updates. Generation 29
+adds a seven-minute boot grace period (`NOTIFY_BOOT_GRACE_SECONDS = 420`) during
+which notifications are suppressed while the dashboard status is still
+updated and the previous notified state is preserved. The grace logic was
+verified with a simulated uptime; the Pi currently runs generation 29 active
+with generation 28 booted until the next reboot.
 
 ## Encrypted R2 backups
 
