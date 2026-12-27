@@ -1308,6 +1308,17 @@ def cmd_request(chat_id, args):
     send_media_search(title, chat_id, profile_key, seasons_spec)
 
 
+def find_hint(display_title, profile_key, media_type):
+    command = "/find %s %s" % (display_title, profile_key)
+    if media_type == "tv":
+        command += " <season>"
+    return (
+        "Hint: if Radarr/Sonarr downloads no release, run /status %s or %s "
+        "to search localized releases and grab manually."
+        % (display_title, command)
+    )
+
+
 def create_seerr_request(pid, chat_id):
     pending = PENDING.pop(pid, None)
     if not pending:
@@ -1329,6 +1340,8 @@ def create_seerr_request(pid, chat_id):
                     MEDIA_STATUS.get(media.get("status"), str(media.get("status"))),
                 )
             )
+        lines.append("")
+        lines.append(find_hint(pending.get("display_title"), pending["profile"], media_type))
         send_message("\n".join(lines))
         return
     kind = "radarr" if media_type == "movie" else "sonarr"
@@ -1356,6 +1369,7 @@ def create_seerr_request(pid, chat_id):
         )
         if media_type == "tv":
             text += "\nSeasons: " + ", ".join("S%d" % s for s in (payload["seasons"] or []))
+        text += "\n\n" + find_hint(pending.get("display_title"), pending["profile"], media_type)
         send_message(text)
     else:
         message = data.get("message") if isinstance(data, dict) else str(data)
