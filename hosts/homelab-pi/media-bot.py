@@ -170,9 +170,9 @@ def send_message(text, reply_markup=None):
                 print("buttons:", [b.get("text") + " -> " + b.get("callback_data", "") for b in row])
         return None
     result = None
-    for piece in chunks(text):
+    for index, piece in enumerate(chunks(text)):
         kwargs = {"chat_id": TG_CHAT_ID, "text": piece, "disable_web_page_preview": True}
-        if reply_markup is not None and piece == text[:size]:
+        if reply_markup is not None and index == 0:
             kwargs["reply_markup"] = reply_markup
         result = tg_call("sendMessage", kwargs)
     return result
