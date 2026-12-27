@@ -572,14 +572,25 @@ def quality_definitions():
     return result
 
 
+def quality_profiles(kind):
+    if kind == "radarr":
+        status, data = radarr_api("GET", "/api/v3/qualityprofile")
+    else:
+        status, data = sonarr_api("GET", "/api/v3/qualityprofile")
+    return data if status == 200 and isinstance(data, list) else []
+
+
 def profile_metadata(kind, profile_name):
-    base = RADARR_URL if kind == "radarr" else SONARR_URL
-    key = RADARR_API_KEY if kind == "radarr" else SONARR_API_KEY
-    status, data = http_json("GET", base + "/api/v3/qualityprofile", {"X-Api-Key": key})
-    if status != 200 or not isinstance(data, list):
-        return None
-    profile = next((p for p in data if p.get("name") == profile_name), None)
+    profile = next((p for p in quality_profiles(kind) if p.get("name") == profile_name), None)
     return profile
+
+
+def profile_key_from_id(kind, profile_id):
+    reverse = {profile["name"]: key for key, profile in PROFILES.items()}
+    for profile in quality_profiles(kind):
+        if profile.get("id") == profile_id:
+            return reverse.get(profile.get("name"))
+    return None
 
 
 def release_group(title):
@@ -1419,10 +1430,15 @@ def cmd_status(chat_id, args):
     else:
         lines.append("Seerr: no request found")
     arr_item = resolve_media(result)
+    queue_matches = 0
+    matching_torrents = []
+    bot_grabs = 0
+    media_missing = False
     if arr_item is None:
         lines.append("Radarr/Sonarr: media not present yet")
     else:
         if media_type == "movie":
+            media_missing = not bool(arr_item.get("hasFile"))
             lines.append(
                 "Radarr: id=%s profileId=%s hasFile=%s path=%s"
                 % (arr_item.get("id"), arr_item.get("qualityProfileId"), arr_item.get("hasFile"), arr_item.get("path"))
@@ -1438,6 +1454,9 @@ def cmd_status(chat_id, args):
                 )
         else:
             stats = arr_item.get("statistics") or {}
+            episode_files = stats.get("episodeFileCount") or 0
+            episode_count = stats.get("episodeCount") or 0
+            media_missing = bool(episode_count and episode_files < episode_count)
             lines.append(
                 "Sonarr: id=%s profileId=%s seasons=%s episodeFiles=%s/%s"
                 % (
@@ -1456,6 +1475,7 @@ def cmd_status(chat_id, args):
             for entry in queue.get("records", []):
                 linked = entry.get("movieId") if media_type == "movie" else entry.get("seriesId")
                 if linked == arr_item.get("id"):
+                    queue_matches += 1
                     lines.append(
                         "Arr queue: %s — %s %s ETA %s"
                         % (
@@ -1467,6 +1487,7 @@ def cmd_status(chat_id, args):
                     )
     for torrent in qbt_torrents():
         if torrent_matches_media(torrent.get("name", ""), arr_item, media_type) if arr_item else False:
+            matching_torrents.append(torrent)
             lines.append(
                 "qBittorrent: %s — %.1f%% %s, %.1f KB/s, ETA %ss"
                 % (
@@ -1479,7 +1500,24 @@ def cmd_status(chat_id, args):
             )
     for hash_id, grab in (STATE.get("pending_grabs") or {}).items():
         if grab.get("tmdb_id") == tmdb_id:
+            bot_grabs += 1
             lines.append("Bot grab pending: %s (%s)" % (grab.get("release_title"), hash_id[:8]))
+    if (
+        arr_item is not None
+        and media_missing
+        and queue_matches == 0
+        and not matching_torrents
+        and bot_grabs == 0
+    ):
+        kind = "radarr" if media_type == "movie" else "sonarr"
+        profile_key = profile_key_from_id(kind, arr_item.get("qualityProfileId")) or "vostfr"
+        find_command = "/find %s %s" % (arr_item.get("title"), profile_key)
+        if media_type == "tv":
+            find_command += " <season>"
+        lines.append(
+            "Hint: no release/download found. Try %s to search localized releases and grab manually."
+            % find_command
+        )
     send_message("\n".join(lines))
 
 
