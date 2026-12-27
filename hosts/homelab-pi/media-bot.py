@@ -1010,30 +1010,31 @@ def candidate_card(release, assessment):
     return "\n".join(lines)
 
 
+def release_years(text):
+    return {int(year) for year in re.findall(r"(?<!\d)(19\d{2}|20\d{2})(?!\d)", str(text or ""))}
+
+
 def torrent_matches_media(torrent_name, arr_item, media_type):
-    lower = torrent_name.lower()
+    release_tokens = set(re.findall(r"[a-z0-9]+", str(torrent_name or "").lower()))
     if media_type == "movie":
+        target_year = arr_item.get("year")
+        years = release_years(torrent_name)
+        if target_year and years and int(target_year) not in years:
+            return False
         names = [arr_item.get("title"), arr_item.get("originalTitle")]
         for alt in arr_item.get("alternateTitles") or []:
             names.append(alt.get("title"))
-        for variant in title_variants(names, 6):
-            words = [
-                w
-                for w in re.findall(r"[a-z0-9]+", variant.lower())
-                if len(w) > 1 or w.isdigit()
-            ]
-            if words and all(word in lower for word in words):
-                return True
+        for variant in title_variants(names, 8):
+            for wanted in title_token_sets(variant):
+                if wanted and wanted.issubset(release_tokens):
+                    return True
         return False
     names = series_titles(arr_item)
-    for variant in title_variants(names, 4):
-        words = [
-            w
-            for w in re.findall(r"[a-z0-9]+", variant.lower())
-            if len(w) > 2 or w.isdigit()
-        ]
-        if words and all(word in lower for word in words):
-            return True
+    for variant in title_variants(names, 6):
+        for wanted in title_token_sets(variant):
+            wanted = {word for word in wanted if len(word) > 1 or word.isdigit()}
+            if wanted and wanted.issubset(release_tokens):
+                return True
     return False
 
 
@@ -1796,9 +1797,21 @@ def handle_callback(chat_id, callback_id, data, message):
     if action == "reqpick":
         index = int(parts[3])
         pending["selected"] = index
-        pending["kind"] = "profile_select"
         selected = pending["results"][index]
         title = selected.get("title") if selected.get("mediaType") == "movie" else selected.get("name")
+        if pending.get("profile"):
+            label = "Selected: %s (%s) — %s" % (
+                title,
+                selected.get("id"),
+                PROFILES[pending["profile"]]["name"],
+            )
+            if message_id:
+                edit_message(chat_id, message_id, label, None)
+            else:
+                send_message(label)
+            continue_request_after_profile(pid, chat_id)
+            return
+        pending["kind"] = "profile_select"
         if message_id:
             edit_message(
                 chat_id,
