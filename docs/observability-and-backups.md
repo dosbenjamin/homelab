@@ -202,24 +202,43 @@ outside the Pi (password manager), not only inside sops on the Pi.
 Record every drill, including the commit and snapshot used, in the roadmap
 and in this document.
 
-## Current status
+## Verification results (2026-12-27)
 
 - Homepage, the health timer and the Restic/R2 configuration are deployed on
-  the Pi as `homelab-pi-jellyfin-usb` generation 26 (2026-12-27; booted
-  generation remains 23 until the next reboot). `http://10.201.0.2:3000`
-  returned HTTP 200 over WARP; TCP 3000 is not open on the LAN.
+  the Pi as `homelab-pi-jellyfin-usb` generation 26. The Pi was rebooted on
+  2026-12-27 and booted generation 26 with `/srv/homelab-media` mounted from
+  `/dev/sda1` (`ext4`, `rw,noatime`). All readiness targets and services were
+  active with no failed units, and `http://10.201.0.2:3000`,
+  `http://10.201.0.2:8096` and `http://10.201.0.2:5055` returned HTTP 200 over
+  WARP; TCP 3000 remained closed on the LAN.
 - `homepage-dashboard`, `homelab-health-http`, `homelab-health.timer` and
-  `restic-backups-homelab-state.timer` are active with no failed units.
+  `restic-backups-homelab-state.timer` are active. The health timer also ran
+  after the reboot and preserved the backup marker in
+  `/var/lib/homelab-backup/last-success`.
 - The R2 Restic repository was initialized on 2026-12-27. The first snapshot
   (`123eb502`, 110.2 MiB) was followed by an online snapshot (`42a450c1`,
-  35.3 MiB) taken in 14 seconds without restarting any media service; the
-  post-backup 10 % read-data check passed and `/var/lib/homelab-backup/last-success`
-  was written. The health tile reports a fresh backup.
-- The health check currently flags one media-stack error found during
-  verification: Prowlarr reports that its EZTV indexer has no loaded
-  definition (`IndexerNoDefinitionCheck`). It also lists available application
-  update warnings from Radarr, Sonarr and Prowlarr as warnings. The EZTV
-  definition issue needs investigation separately.
-- Still required before M6 can close: the simulated service-failure detection
-  test, the restore drill, final documentation of those results and a reboot
-  check of the active generation.
+  35.3 MiB) taken in 14 seconds without restarting any media service; all
+  service start timestamps were unchanged. The post-backup 10 % read-data
+  check passed and the health tile reports a fresh backup.
+- **Simulated failure detection:** stopping `bazarr.service` raised the health
+  result from 1 error / 4 issues to 3 errors / 6 issues, adding
+  `bazarr.service: inactive` and `bazarr API statut HTTP injoignable`.
+  Restarting Bazarr brought the API back in 38 seconds and the health result
+  returned to its baseline. The `/health` endpoint returned HTTP 503 while
+  errors were present.
+- **Restore drill:** the latest snapshot `42a450c1` was restored from R2 to a
+  staging directory: 834 files/dirs (35.3 MiB) restored with service ownership
+  preserved, and all 9 SQLite databases passed `PRAGMA quick_check`. The live
+  restore then stopped the media services, moved the current state aside,
+  copied the restored `homelab-media` and `recyclarr` trees into `/var/lib`
+  with `rsync -aHAX --numeric-ids`, restarted Bazarr and all readiness targets,
+  and verified no failed units. Jellyfin exposed libraries `Movies` and
+  `Shows`, Radarr listed `Big Buck Bunny`, `Brazil` and `Daaaaaalí!`, Prowlarr
+  listed its five configured indexers, and Bazarr, Seerr and qBittorrent APIs
+  responded; Homepage, Jellyfin and Seerr returned HTTP 200 over WARP. The
+  staging directory and pre-restore copy were removed after verification.
+- **Known follow-up:** Prowlarr reports `IndexerNoDefinitionCheck` for its EZTV
+  indexer (its schema/definition is not loaded), and several indexer
+  availability warnings appeared during verification. This is a media-stack
+  follow-up separate from the backup/restore path; update warnings from Radarr,
+  Sonarr and Prowlarr are shown as warnings.

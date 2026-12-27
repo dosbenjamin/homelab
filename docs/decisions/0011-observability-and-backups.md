@@ -60,6 +60,6 @@ UIs do not need to be exposed. Cloudflare R2 was chosen as the backup target.
   check.
 - Backups cover application state, not the 1.8 TiB media library or subtitle
   files beside media. Those remain re-obtainable from authorized sources.
-- The restore drill and the simulated-failure check remain required before M6
-  can be closed. See
-  [observability and backups](../observability-and-backups.md).
+- The restore drill, simulated-failure check and boot verification succeeded
+  on 2026-12-27; results are recorded in
+  [observability and backups](../observability-and-backups.md#verification-results-2026-12-27).

@@ -20,9 +20,10 @@ Radarr, Sonarr, Prowlarr, Seerr, Recyclarr, qBittorrent and native Bazarr
 are configured from Git with encrypted credentials and an authorized source.
 M6 observability is active on the production output: the WARP-only Homepage
 dashboard is at `http://10.201.0.2:3000`, health checks run every minute and
-encrypted Restic backups go to Cloudflare R2. The restore drill remains
-pending; see [observability and backups](docs/observability-and-backups.md)
-and the [roadmap](ROADMAP.md).
+encrypted Restic backups go to Cloudflare R2, and the restore drill and
+simulated-failure detection were verified on 2026-12-27; see
+[observability and backups](docs/observability-and-backups.md) and the
+[roadmap](ROADMAP.md).
 
 ## Direction
 

@@ -183,8 +183,9 @@ application state or media.
   `/var/lib/recyclarr`; the manual encrypted state backup procedure is in
   [media stack configuration](media-stack.md#backup-and-operational-procedures)
   and the automated R2/Restic backup, restore and disaster-recovery steps are
-  in [observability and backups](observability-and-backups.md). A full offsite
-  restore drill remains in milestone M6.
+  in [observability and backups](observability-and-backups.md). The R2
+  restore drill and reboot check completed on 2026-12-27; see the
+  [verification results](observability-and-backups.md#verification-results-2026-12-27).
 
 ## Verified on homelab-pi (2026-12-25)
 
