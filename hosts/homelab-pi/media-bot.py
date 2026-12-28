@@ -325,6 +325,43 @@ def seerr_tv_details(tmdb_id):
     return data
 
 
+_ORIGINAL_LANGUAGE_CACHE = {}
+
+
+def original_language(result):
+    if not isinstance(result, dict):
+        return None
+    for key in ("originalLanguage", "original_language"):
+        value = result.get(key)
+        if value:
+            return str(value).lower()
+    media_type = result.get("mediaType")
+    tmdb_id = result.get("id")
+    if media_type not in ("movie", "tv") or tmdb_id is None:
+        return None
+    cache_key = (media_type, tmdb_id)
+    if cache_key in _ORIGINAL_LANGUAGE_CACHE:
+        return _ORIGINAL_LANGUAGE_CACHE[cache_key]
+    status, data = seerr_api("GET", "/api/v1/" + media_type + "/" + str(tmdb_id) + "?language=en")
+    language = None
+    if status == 200 and isinstance(data, dict):
+        for key in ("originalLanguage", "original_language"):
+            value = data.get(key)
+            if value:
+                language = str(value).lower()
+                break
+    _ORIGINAL_LANGUAGE_CACHE[cache_key] = language
+    return language
+
+
+def is_french_original(result):
+    return original_language(result) == "fr"
+
+
+def default_profile_key(result):
+    return "vf" if is_french_original(result) else "vostfr"
+
+
 def seerr_profile_id(kind, profile_name):
     settings_path = "/api/v1/settings/" + kind
     status, servers = seerr_api("GET", settings_path)
@@ -1176,7 +1213,7 @@ def help_text():
     return (
         "Homelab media bot commands:\n\n"
         "/request <title> [profile] [seasons] - search Seerr/TMDB, choose result and confirm a Seerr request.\n"
-        "  Profiles: vostfr (default), vf, vostfr4k, vf4k. Series seasons: e.g. 1,2 or all.\n"
+        "  Profiles: vostfr (default), vf, vostfr4k, vf4k. French original movies/series default to vf. Series seasons: e.g. 1,2 or all.\n"
         "/status [title] - show Seerr, Radarr/Sonarr, qBittorrent and Jellyfin status.\n"
         "/find <title> [profile] [season] - localized Prowlarr fallback after a Seerr /request; shows MATCHES PROFILE / PROFILE RELAXED / BYPASS REQUIRED.\n"
         "/diagnose <title> - show Radarr/Sonarr release search rejection reasons.\n"
@@ -1293,10 +1330,11 @@ def continue_request_after_profile(pid, chat_id):
         pending["tmdb_id"] = result.get("id")
         pending["display_title"] = title
         pending["year"] = year
+        profile_note = " (default for French original)" if pending.get("auto_profile") else ""
         text = (
             "Confirm Seerr request?\n\n"
-            "Movie: %s (%s)\nTMDB: %s\nProfile: %s\n\nPress Confirm request to send it to Seerr."
-            % (title, year, result.get("id"), PROFILES[pending["profile"]]["name"])
+            "Movie: %s (%s)\nTMDB: %s\nProfile: %s%s\n\nPress Confirm request to send it to Seerr."
+            % (title, year, result.get("id"), PROFILES[pending["profile"]]["name"], profile_note)
         )
         send_message(
             text,
@@ -1358,7 +1396,9 @@ def continue_request_after_profile(pid, chat_id):
 def season_selection_text(pending):
     lines = [
         "Choose seasons for %s (%s)" % (pending.get("display_title"), pending.get("year") or "?"),
-        "Profile: " + PROFILES[pending["profile"]]["name"],
+        "Profile: "
+        + PROFILES[pending["profile"]]["name"]
+        + (" (default for French original)" if pending.get("auto_profile") else ""),
         "TMDB: " + str(pending.get("tmdb_id")),
         "",
     ]
@@ -1708,7 +1748,7 @@ def cmd_find(chat_id, args):
     kind = "radarr" if media_type == "movie" else "sonarr"
     if profile_key is None:
         profile_key = profile_key_from_id(kind, arr_item.get("qualityProfileId"))
-    chosen_profile = profile_key or "vostfr"
+    chosen_profile = profile_key or default_profile_key(result)
     if media_type == "movie" and arr_imported(media_type, tmdb_id):
         send_message(
             "Already available: %s was imported by Radarr and is available in Seerr/Jellyfin. "
@@ -2074,6 +2114,20 @@ def handle_callback(chat_id, callback_id, data, message):
                 title,
                 selected.get("id"),
                 PROFILES[pending["profile"]]["name"],
+            )
+            if message_id:
+                edit_message(chat_id, message_id, label, None)
+            else:
+                send_message(label)
+            continue_request_after_profile(pid, chat_id)
+            return
+        if is_french_original(selected):
+            pending["profile"] = "vf"
+            pending["auto_profile"] = True
+            label = "Selected: %s (%s) — %s (default for French original)" % (
+                title,
+                selected.get("id"),
+                PROFILES["vf"]["name"],
             )
             if message_id:
                 edit_message(chat_id, message_id, label, None)

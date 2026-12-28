@@ -327,8 +327,10 @@ Commands:
 - `/request <title> [vostfr|vf|vostfr4k|vf4k] [seasons]` — search Seerr/TMDB,
   rank localized results, choose a result and profile, select series seasons
   (missing seasons preselected, `All missing` shortcut), confirm, then create
-  the official Seerr request. Default profile is `VOSTFR 1080p`; series
-  seasons can be e.g. `1,2` or `all`.
+  the official Seerr request. Default profile is `VOSTFR 1080p`, except
+  titles whose original language is French (`originalLanguage=fr` from
+  Seerr/TMDB), which default to `VF 1080p` and skip the profile keyboard unless
+  a profile is passed explicitly; series seasons can be e.g. `1,2` or `all`.
 - `/status [title]` — print Seerr request/media status, Radarr/Sonarr library
   and queue state, qBittorrent progress and pending bot grabs. Imported movies
   show `Availability: available in Seerr/Jellyfin`; complete torrents show
@@ -338,8 +340,9 @@ Commands:
   (requires an existing Seerr request from `/request`, including the season
   for series) using alternate titles, Roman/Arabic numeral variants (`II`/`2`)
   and with/without-year variants, strictly matched to the target title/year.
-  When the profile is omitted it uses the Radarr/Sonarr item's quality profile
-  instead of always defaulting to `VOSTFR 1080p`. Each candidate shows
+  When the profile is omitted it uses the Radarr/Sonarr item's quality profile;
+  if none is available it falls back to `VF 1080p` for French-original titles
+  and `VOSTFR 1080p` otherwise. Each candidate shows
   `MATCHES PROFILE`, `PROFILE RELAXED` (e.g. 720p
   fallback) or `BYPASS REQUIRED` with reasons (language, quality, FR LQ group,
   size, seeders, ambiguous MULTI, codec). Series `/find` requires a season
