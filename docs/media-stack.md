@@ -330,17 +330,27 @@ Commands:
   the official Seerr request. Default profile is `VOSTFR 1080p`; series
   seasons can be e.g. `1,2` or `all`.
 - `/status [title]` — print Seerr request/media status, Radarr/Sonarr library
-  and queue state, qBittorrent progress and pending bot grabs.
+  and queue state, qBittorrent progress and pending bot grabs. Imported movies
+  show `Availability: available in Seerr/Jellyfin`; complete torrents show
+  `100.0% complete` (or `seeding, no peers` for `stalledUP`) instead of the
+  qBittorrent infinite ETA (`8640000`).
 - `/find <title> [profile] [season]` — fallback localized Prowlarr search
   (requires an existing Seerr request from `/request`, including the season
   for series) using alternate titles, Roman/Arabic numeral variants (`II`/`2`)
   and with/without-year variants, strictly matched to the target title/year.
-  Each candidate shows `MATCHES PROFILE`, `PROFILE RELAXED` (e.g. 720p
+  When the profile is omitted it uses the Radarr/Sonarr item's quality profile
+  instead of always defaulting to `VOSTFR 1080p`. Each candidate shows
+  `MATCHES PROFILE`, `PROFILE RELAXED` (e.g. 720p
   fallback) or `BYPASS REQUIRED` with reasons (language, quality, FR LQ group,
   size, seeders, ambiguous MULTI, codec). Series `/find` requires a season
   number and matches season packs. Selecting a release requires confirmation;
   bypass releases require a second explicit confirmation before a qBittorrent
-  grab in the `radarr`/`sonarr` category and tracking to import.
+  grab in the `radarr`/`sonarr` category and tracking to import. A movie
+  already imported by Radarr or active in its queue is not offered for a
+  manual grab. Grabs are idempotent: an existing qBittorrent torrent matched
+  by normalized title or infohash, or an HTTP 409/`Fails.` response for a
+  torrent that already exists, is reported as already present and tracked
+  instead of failing.
 - `/diagnose <title>` — Radarr/Sonarr release-search rejection summary.
 - `/confirm`, `/cancel`, `/help`.
 

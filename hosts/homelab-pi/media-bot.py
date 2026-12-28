@@ -1,4 +1,6 @@
+import base64
 import concurrent.futures
+import hashlib
 import html
 import json
 import os
@@ -368,6 +370,26 @@ def sonarr_series_by_tmdb(tmdb_id):
     return None
 
 
+def arr_imported(media_type, tmdb_id):
+    if media_type == "movie":
+        movie = radarr_movie_by_tmdb(tmdb_id)
+        return bool(movie and movie.get("hasFile"))
+    series = sonarr_series_by_tmdb(tmdb_id)
+    stats = (series or {}).get("statistics") or {}
+    return bool(series and stats.get("episodeFileCount", 0) > 0)
+
+
+def arr_queue_count(media_type, arr_id):
+    if media_type == "movie":
+        status, queue = radarr_api("GET", "/api/v3/queue?pageSize=50")
+    else:
+        status, queue = sonarr_api("GET", "/api/v3/queue?pageSize=50")
+    if status != 200 or not isinstance(queue, dict):
+        return 0
+    field = "movieId" if media_type == "movie" else "seriesId"
+    return sum(1 for entry in queue.get("records", []) if entry.get(field) == arr_id)
+
+
 def resolve_media(seerr_media, profile_key=None):
     """Resolve a Seerr search result into Radarr/Sonarr metadata."""
     media_type = seerr_media.get("mediaType")
@@ -429,6 +451,102 @@ def qbt_categories():
         return json.loads(qbt_request("GET", "/api/v2/torrents/categories").decode("utf-8", "replace"))
     except Exception:
         return {}
+
+
+def normalized_release_name(text):
+    value = re.sub(r"\[[^\]]*\]", " ", str(text or ""))
+    value = re.sub(r"\.(?:mkv|mp4|m4v|avi|mov|ts|wmv)$", "", value, flags=re.I)
+    return " ".join(re.findall(r"[a-z0-9]+", value.lower()))
+
+
+def release_titles_match(first, second):
+    if not first or not second:
+        return False
+    first_normalized = normalized_release_name(first)
+    second_normalized = normalized_release_name(second)
+    if first_normalized and first_normalized == second_normalized:
+        return True
+    first_lower = str(first).lower()
+    second_lower = str(second).lower()
+    return first_lower in second_lower or second_lower in first_lower
+
+
+def magnet_info_hash(link):
+    match = re.search(r"xt=urn:btih:([0-9a-fA-F]{40}|[A-Z2-7]{32})", link or "")
+    if not match:
+        return None
+    value = match.group(1)
+    if len(value) == 32:
+        try:
+            return base64.b32decode(value.upper()).hex()
+        except Exception:
+            return None
+    return value.lower()
+
+
+def torrent_info_hash(torrent_bytes):
+    def skip(data, index):
+        marker = data[index:index + 1]
+        if marker == b"i":
+            return data.index(b"e", index) + 1
+        if marker in (b"l", b"d"):
+            index += 1
+            while data[index:index + 1] != b"e":
+                index = skip(data, index)
+                if marker == b"d":
+                    index = skip(data, index)
+            return index + 1
+        colon = data.index(b":", index)
+        length = int(data[index:colon])
+        return colon + 1 + length
+
+    try:
+        if torrent_bytes[:1] != b"d":
+            return None
+        index = 1
+        while torrent_bytes[index:index + 1] != b"e":
+            key_end = skip(torrent_bytes, index)
+            key = torrent_bytes[index:key_end]
+            value_start = key_end
+            value_end = skip(torrent_bytes, value_start)
+            if key == b"4:info":
+                return hashlib.sha1(torrent_bytes[value_start:value_end]).hexdigest()
+            index = value_end
+    except Exception:
+        return None
+    return None
+
+
+def find_existing_torrent(release, torrents=None, torrent_hash=None):
+    if torrents is None:
+        torrents = qbt_torrents()
+    if torrent_hash:
+        for torrent in torrents:
+            if str(torrent.get("hash", "")).lower() == str(torrent_hash).lower():
+                return torrent
+    for torrent in torrents:
+        if release_titles_match(release.get("title", ""), torrent.get("name", "")):
+            return torrent
+    return None
+
+
+def qbt_progress_text(torrent):
+    progress = float(torrent.get("progress") or 0) * 100
+    state = str(torrent.get("state") or "unknown")
+    if progress >= 99.999:
+        if state == "stalledUP":
+            return "%.1f%% complete (seeding, no peers)" % progress
+        return "%.1f%% complete" % progress
+    speed = float(torrent.get("dlspeed") or 0) / 1024
+    try:
+        eta_value = int(torrent.get("eta"))
+    except (TypeError, ValueError):
+        eta_value = None
+    if eta_value is None or eta_value <= 0 or eta_value >= 8640000:
+        eta_text = "unknown"
+    else:
+        eta_text = "%ss" % eta_value
+    return "%.1f%% %s, %.1f KB/s, ETA %s" % (progress, state, speed, eta_text)
 
 
 def qbt_add_link(link, category, save_path=None):
@@ -543,7 +661,7 @@ def qbt_hash_from_result(raw, link_or_name):
         return match.group(1).lower()
     time.sleep(2)
     for torrent in qbt_torrents():
-        if torrent.get("name") == link_or_name or link_or_name.lower() in str(torrent.get("name", "")).lower():
+        if torrent.get("name") == link_or_name or release_titles_match(link_or_name, torrent.get("name", "")):
             return torrent.get("hash")
     return None
 
@@ -1402,13 +1520,10 @@ def cmd_status(chat_id, args):
             lines.append("(none)")
         for torrent in active[:5]:
             lines.append(
-                "- %s: %.1f%% %s, %.1f KB/s, ETA %ss"
+                "- %s: %s"
                 % (
                     torrent.get("name"),
-                    float(torrent.get("progress") or 0) * 100,
-                    torrent.get("state"),
-                    float(torrent.get("dlspeed") or 0) / 1024,
-                    torrent.get("eta"),
+                    qbt_progress_text(torrent),
                 )
             )
         send_message("\n".join(lines))
@@ -1481,6 +1596,11 @@ def cmd_status(chat_id, args):
                     stats.get("episodeCount", "?"),
                 )
             )
+        if arr_imported(media_type, tmdb_id):
+            if media_type == "movie":
+                lines.append("Availability: available in Seerr/Jellyfin (Radarr imported the file).")
+            else:
+                lines.append("Availability: imported episodes present (Sonarr has files).")
         if media_type == "movie":
             code, queue = radarr_api("GET", "/api/v3/queue?pageSize=50")
         else:
@@ -1503,13 +1623,10 @@ def cmd_status(chat_id, args):
         if torrent_matches_media(torrent.get("name", ""), arr_item, media_type) if arr_item else False:
             matching_torrents.append(torrent)
             lines.append(
-                "qBittorrent: %s — %.1f%% %s, %.1f KB/s, ETA %ss"
+                "qBittorrent: %s — %s"
                 % (
                     torrent.get("name"),
-                    float(torrent.get("progress") or 0) * 100,
-                    torrent.get("state"),
-                    float(torrent.get("dlspeed") or 0) / 1024,
-                    torrent.get("eta"),
+                    qbt_progress_text(torrent),
                 )
             )
     for hash_id, grab in (STATE.get("pending_grabs") or {}).items():
@@ -1588,7 +1705,23 @@ def cmd_find(chat_id, args):
             "Wait for approval/addition or check /status."
         )
         return
+    kind = "radarr" if media_type == "movie" else "sonarr"
+    if profile_key is None:
+        profile_key = profile_key_from_id(kind, arr_item.get("qualityProfileId"))
     chosen_profile = profile_key or "vostfr"
+    if media_type == "movie" and arr_imported(media_type, tmdb_id):
+        send_message(
+            "Already available: %s was imported by Radarr and is available in Seerr/Jellyfin. "
+            "No manual /find grab is needed." % (result.get("title") or result.get("name"))
+        )
+        return
+    if media_type == "movie" and arr_queue_count(media_type, arr_item.get("id")) > 0:
+        send_message(
+            "Radarr is already handling %s (active queue entry). Use /status; "
+            "no manual /find grab is needed while it downloads."
+            % (result.get("title") or result.get("name"))
+        )
+        return
     send_message("Searching Prowlarr with localized titles for %s — profile %s%s..." % (
         result.get("title") or result.get("name"),
         PROFILES[chosen_profile]["name"],
@@ -1625,11 +1758,7 @@ def cmd_find(chat_id, args):
     for index, (release, assessment) in enumerate(candidates[:5]):
         rel = assessment["parsed"]
         size_gb = round(float(release.get("size") or 0) / (1024 ** 3), 2)
-        existing = any(
-            release.get("title", "").lower() in str(t.get("name", "")).lower()
-            or str(t.get("name", "")).lower() in release.get("title", "").lower()
-            for t in existing_torrents
-        )
+        existing = find_existing_torrent(release, existing_torrents)
         lines.append(
             "%d. %s\n   %s | %s | %.2f GB | seeders %s%s"
             % (
@@ -1737,6 +1866,56 @@ def show_enqueue_message(chat_id, text, markup):
     send_message(text, markup)
 
 
+def register_pending_grab(torrent_hash, pending, release, assessment):
+    pending_grabs = STATE.setdefault("pending_grabs", {})
+    if torrent_hash in pending_grabs:
+        return False
+    pending_grabs[torrent_hash] = {
+        "media_type": pending["media_type"],
+        "tmdb_id": pending["tmdb_id"],
+        "arr_id": pending["arr_id"],
+        "title": pending["title"],
+        "release_title": release.get("title"),
+        "profile": pending["profile"],
+        "verdict": assessment["verdict"],
+        "added_at": time.time(),
+        "complete_notified": False,
+    }
+    save_state()
+    return True
+
+
+def report_existing_torrent(pending, release, assessment, torrent):
+    torrent_hash = torrent.get("hash")
+    if not torrent_hash:
+        send_message("Release is already in qBittorrent, but its hash could not be read: %s" % torrent.get("name"))
+        return
+    media_type = pending["media_type"]
+    arr_name = "Radarr" if media_type == "movie" else "Sonarr"
+    if arr_imported(media_type, pending["tmdb_id"]):
+        pending_grabs = STATE.setdefault("pending_grabs", {})
+        if pending_grabs.pop(torrent_hash, None) is not None:
+            save_state()
+        send_message(
+            "Already available: %s was imported by %s and is available in Seerr/Jellyfin. "
+            "No manual grab needed." % (pending["title"], arr_name)
+        )
+        return
+    register_pending_grab(torrent_hash, pending, release, assessment)
+    progress = float(torrent.get("progress") or 0) * 100
+    if progress >= 99.999:
+        send_message(
+            "Already complete in qBittorrent: %s. Waiting for %s import; "
+            "I will report when it is available."
+            % (torrent.get("name"), arr_name)
+        )
+    else:
+        send_message(
+            "Already in qBittorrent: %s — %s. Tracking completion; no duplicate added."
+            % (torrent.get("name"), qbt_progress_text(torrent))
+        )
+
+
 def grab_candidate(pid, chat_id):
     pending = PENDING.pop(pid, None)
     if not pending:
@@ -1750,63 +1929,73 @@ def grab_candidate(pid, chat_id):
             "Use /request first."
         )
         return
-    category = "radarr" if media_type == "movie" else "sonarr"
-    existing = next(
-        (
-            t
-            for t in qbt_torrents()
-            if release.get("title", "").lower() in str(t.get("name", "")).lower()
-            or str(t.get("name", "")).lower() in release.get("title", "").lower()
-        ),
-        None,
-    )
-    if existing:
+    arr_name = "Radarr" if media_type == "movie" else "Sonarr"
+    if media_type == "movie" and arr_imported(media_type, pending["tmdb_id"]):
         send_message(
-            "Release is already in qBittorrent: %s (%.1f%% %s)"
-            % (
-                existing.get("name"),
-                float(existing.get("progress") or 0) * 100,
-                existing.get("state"),
-            )
+            "Already available: %s was imported by %s and is available in Seerr/Jellyfin. "
+            "No manual grab needed." % (pending["title"], arr_name)
         )
         return
+    if media_type == "movie" and arr_queue_count(media_type, pending["arr_id"]) > 0:
+        send_message(
+            "%s is already handling %s (active queue entry). Use /status; "
+            "no manual grab is needed while it downloads." % (arr_name, pending["title"])
+        )
+        return
+    category = "radarr" if media_type == "movie" else "sonarr"
+    existing = find_existing_torrent(release)
+    if existing:
+        report_existing_torrent(pending, release, assessment, existing)
+        return
+    torrent_hash = None
+    raw = ""
+    duplicate = False
+    refused = False
     try:
         kind, payload, filename = resolve_download(release)
         if kind == "magnet":
-            raw = qbt_add_link(payload, category)
-            torrent_hash = qbt_hash_from_result(raw, payload)
+            torrent_hash = magnet_info_hash(payload)
+            try:
+                raw = qbt_add_link(payload, category)
+            except urllib.error.HTTPError as exc:
+                if exc.code != 409:
+                    raise
+                duplicate = True
         else:
-            raw = qbt_add_torrent_bytes(payload, filename or "release.torrent", category)
-            torrent_hash = qbt_hash_from_result(raw, release.get("title", ""))
+            torrent_hash = torrent_info_hash(payload)
+            try:
+                raw = qbt_add_torrent_bytes(payload, filename or "release.torrent", category)
+            except urllib.error.HTTPError as exc:
+                if exc.code != 409:
+                    raise
+                duplicate = True
+        if not duplicate and str(raw).strip().lower() == "fails.":
+            refused = True
     except Exception as exc:
         send_message("Grab failed: " + str(exc))
         return
+    if duplicate or refused:
+        existing = find_existing_torrent(release, torrent_hash=torrent_hash)
+        if existing:
+            report_existing_torrent(pending, release, assessment, existing)
+            return
+        if duplicate:
+            send_message(
+                "qBittorrent reports this torrent already exists (HTTP 409), but it could not be "
+                "matched in the torrent list. Check /status."
+            )
+        else:
+            send_message(
+                "Grab failed: qBittorrent refused the torrent (Fails.); it may already exist "
+                "or the save path is invalid."
+            )
+        return
     if not torrent_hash:
-        torrents = qbt_torrents()
-        match = next(
-            (
-                t
-                for t in torrents
-                if release.get("title", "").lower() in str(t.get("name", "")).lower()
-            ),
-            None,
-        )
-        torrent_hash = match.get("hash") if match else None
+        torrent_hash = qbt_hash_from_result(raw, release.get("title", ""))
     if not torrent_hash:
         send_message("Grab was sent to qBittorrent, but the torrent hash could not be confirmed.")
         return
-    STATE["pending_grabs"][torrent_hash] = {
-        "media_type": media_type,
-        "tmdb_id": pending["tmdb_id"],
-        "arr_id": pending["arr_id"],
-        "title": pending["title"],
-        "release_title": release.get("title"),
-        "profile": pending["profile"],
-        "verdict": assessment["verdict"],
-        "added_at": time.time(),
-        "complete_notified": False,
-    }
-    save_state()
+    register_pending_grab(torrent_hash, pending, release, assessment)
     send_message(
         "Grab started: %s\nVerdict: %s\nI will report when the download completes and Radarr/Sonarr imports it."
         % (release.get("title"), assessment["verdict"])
@@ -1959,20 +2148,7 @@ def monitor_grabs():
             changed = True
             continue
         if float(torrent.get("progress") or 0) >= 1.0 and not grab.get("complete_notified"):
-            # Check whether the Arr already imported it.
-            imported = False
-            if grab.get("media_type") == "movie":
-                movie = None
-                for candidate in radarr_movies():
-                    if candidate.get("tmdbId") == grab.get("tmdb_id"):
-                        movie = candidate
-                        break
-                imported = bool(movie and movie.get("hasFile"))
-            else:
-                series = sonarr_series_by_tmdb(grab.get("tmdb_id"))
-                stats = (series or {}).get("statistics") or {}
-                imported = bool(series and stats.get("episodeFileCount", 0) > 0)
-            if imported:
+            if arr_imported(grab.get("media_type"), grab.get("tmdb_id")):
                 send_message("Grabbed release imported by Radarr/Sonarr: %s" % grab.get("title"))
                 pending.pop(torrent_hash, None)
                 changed = True
