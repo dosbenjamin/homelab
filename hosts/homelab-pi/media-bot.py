@@ -703,6 +703,24 @@ def qbt_hash_from_result(raw, link_or_name):
     return None
 
 
+def qbt_delete_torrents(hashes, delete_files=True):
+    hashes = sorted({str(item).lower() for item in hashes if item})
+    if not hashes:
+        return
+    form = urllib.parse.urlencode(
+        {
+            "hashes": "|".join(hashes),
+            "deleteFiles": "true" if delete_files else "false",
+        }
+    ).encode("utf-8")
+    qbt_request(
+        "POST",
+        "/api/v2/torrents/delete",
+        data=form,
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+    )
+
+
 # ---------------------------------------------------------------------------
 # Release parsing and profile assessment
 # ---------------------------------------------------------------------------
@@ -1218,6 +1236,7 @@ def help_text():
         "/find <title> [profile] [season] - localized Prowlarr fallback after a Seerr /request; shows MATCHES PROFILE / PROFILE RELAXED / BYPASS REQUIRED.\n"
         "/diagnose <title> - show Radarr/Sonarr release search rejection reasons.\n"
         "/confirm / /cancel - confirm or cancel the current pending action.\n"
+        "/cancel <title> - cancel an active Seerr request and remove its downloads/Arr entry after confirmation.\n"
         "/help - this help.\n\n"
         "Commands and replies are in English. Only the configured chat ID is allowed."
     )
@@ -1893,13 +1912,518 @@ def cmd_confirm(chat_id, args):
         send_message("No confirmable action pending.")
 
 
-def cmd_cancel(chat_id, args):
-    pid = LAST_PENDING.get(chat_id)
-    pending = PENDING.pop(pid, None) if pid else None
-    if pending:
-        send_message("Cancelled.")
+def seerr_request_seasons(request):
+    seasons = set()
+    for entry in (request or {}).get("seasons") or []:
+        number = entry.get("seasonNumber") if isinstance(entry, dict) else entry
+        if isinstance(number, int):
+            seasons.add(number)
+    return seasons
+
+
+def torrent_season_numbers(name):
+    seasons = set()
+    text = str(name or "")
+    for match in re.finditer(r"\bS(\d{1,2})(?:E\d{1,3})?\b", text, re.I):
+        seasons.add(int(match.group(1)))
+    for match in re.finditer(r"\bSeason[ ._-]?(\d{1,2})\b", text, re.I):
+        seasons.add(int(match.group(1)))
+    for match in re.finditer(r"\b(\d{1,2})x\d{2}\b", text, re.I):
+        seasons.add(int(match.group(1)))
+    return seasons
+
+
+def arr_queue_records(media_type):
+    if media_type == "movie":
+        status, queue = radarr_api("GET", "/api/v3/queue?pageSize=200")
     else:
-        send_message("Nothing pending.")
+        status, queue = sonarr_api("GET", "/api/v3/queue?pageSize=200")
+    if status == 200 and isinstance(queue, dict):
+        return queue.get("records") or []
+    return []
+
+
+def queue_record_season(record):
+    for key in ("seasonNumber",):
+        value = record.get(key)
+        if isinstance(value, int):
+            return value
+    episode = record.get("episode")
+    if isinstance(episode, dict) and isinstance(episode.get("seasonNumber"), int):
+        return episode.get("seasonNumber")
+    seasons = torrent_season_numbers(record.get("title") or record.get("sourceTitle") or "")
+    if len(seasons) == 1:
+        return next(iter(seasons))
+    return None
+
+
+def cancel_related_torrents(media_type, tmdb_id, arr_item, seasons):
+    torrents = qbt_torrents()
+    by_hash = {}
+    for torrent in torrents:
+        torrent_hash = str(torrent.get("hash") or "").lower()
+        if torrent_hash:
+            by_hash[torrent_hash] = torrent
+    matched = set()
+    queue_ids = []
+    expected_category = "radarr" if media_type == "movie" else "sonarr"
+    if arr_item:
+        field = "movieId" if media_type == "movie" else "seriesId"
+        for record in arr_queue_records(media_type):
+            if record.get(field) != arr_item.get("id"):
+                continue
+            if media_type == "tv" and seasons is not None:
+                season = queue_record_season(record)
+                if season is None or season not in seasons:
+                    continue
+            record_id = record.get("id")
+            if record_id is not None and record_id not in queue_ids:
+                queue_ids.append(record_id)
+            download_id = str(record.get("downloadId") or "").strip().lower()
+            if download_id in by_hash:
+                matched.add(download_id)
+            title = record.get("title") or record.get("sourceTitle") or ""
+            for torrent_hash, torrent in by_hash.items():
+                if release_titles_match(title, torrent.get("name", "")):
+                    matched.add(torrent_hash)
+    for grab_hash, grab in (STATE.get("pending_grabs") or {}).items():
+        if grab.get("tmdb_id") != tmdb_id or grab.get("media_type") != media_type:
+            continue
+        if media_type == "tv" and seasons is not None:
+            season = grab.get("season")
+            if isinstance(season, int):
+                if season not in seasons:
+                    continue
+            else:
+                found = torrent_season_numbers(grab.get("release_title", ""))
+                if not found or not (found & seasons):
+                    continue
+        torrent_hash = str(grab_hash).lower()
+        if torrent_hash in by_hash:
+            matched.add(torrent_hash)
+    if arr_item:
+        for torrent_hash, torrent in by_hash.items():
+            category = str(torrent.get("category") or "")
+            if category and category != expected_category:
+                continue
+            if not torrent_matches_media(torrent.get("name", ""), arr_item, media_type):
+                continue
+            if media_type == "tv" and seasons is not None:
+                found = torrent_season_numbers(torrent.get("name", ""))
+                if not (found & seasons):
+                    continue
+            matched.add(torrent_hash)
+    return queue_ids, [by_hash[item] for item in sorted(matched)]
+
+
+def cancel_imported_reason(media_type, arr_item, request, seasons):
+    media = (request or {}).get("media") or {}
+    try:
+        media_status = int(media.get("status") or 0)
+    except (TypeError, ValueError):
+        media_status = 0
+    if media_status == 5:
+        return "Seerr marks this title as already available in Jellyfin."
+    if media_type == "movie":
+        if arr_item and arr_item.get("hasFile"):
+            return "Radarr already has the imported movie file."
+        return None
+    if arr_item and seasons:
+        imported_seasons = []
+        for season in arr_item.get("seasons") or []:
+            number = season.get("seasonNumber")
+            if not isinstance(number, int) or number not in seasons:
+                continue
+            stats = season.get("statistics") or {}
+            if int(stats.get("episodeFileCount") or 0) > 0:
+                imported_seasons.append(number)
+        if imported_seasons:
+            return "Sonarr already has episode files for season(s): " + ", ".join(
+                "S%d" % number for number in sorted(imported_seasons)
+            ) + "."
+    return None
+
+
+def build_cancel_plan(result, request, all_requests):
+    media_type = result.get("mediaType") or request.get("type")
+    tmdb_id = result.get("id") or (request.get("media") or {}).get("tmdbId")
+    title = result.get("title") if media_type == "movie" else result.get("name")
+    if not title:
+        title = (request.get("media") or {}).get("title") or (request.get("media") or {}).get("name") or "?"
+    date = result.get("releaseDate") if media_type == "movie" else result.get("firstAirDate")
+    year = (date or "")[:4]
+    seasons = sorted(seerr_request_seasons(request)) if media_type == "tv" else None
+    seasons_set = set(seasons or [])
+    arr_item = resolve_media({"mediaType": media_type, "id": tmdb_id})
+    refusal = cancel_imported_reason(media_type, arr_item, request, seasons_set)
+    other_requests = [
+        item
+        for item in all_requests
+        if item.get("id") != request.get("id")
+        and item.get("type") == media_type
+        and (item.get("media") or {}).get("tmdbId") == tmdb_id
+    ]
+    remaining_seasons = set()
+    for item in other_requests:
+        remaining_seasons.update(seerr_request_seasons(item))
+    queue_ids = []
+    torrents = []
+    arr_action = "none"
+    unmonitor_seasons = []
+    if not refusal:
+        queue_ids, torrents = cancel_related_torrents(media_type, tmdb_id, arr_item, seasons_set if media_type == "tv" else None)
+        if media_type == "movie":
+            arr_action = "delete_movie" if arr_item else "none"
+        elif arr_item:
+            series_has_files = any(
+                int(((season.get("statistics") or {}).get("episodeFileCount") or 0)) > 0
+                for season in arr_item.get("seasons") or []
+            )
+            if not other_requests and not series_has_files:
+                arr_action = "delete_series"
+            else:
+                unmonitor_seasons = sorted(seasons_set - remaining_seasons)
+                if unmonitor_seasons:
+                    arr_action = "unmonitor"
+    media = request.get("media") or {}
+    return {
+        "media_type": media_type,
+        "tmdb_id": tmdb_id,
+        "title": title,
+        "year": year,
+        "seasons": seasons or [],
+        "request": request,
+        "arr_item": arr_item,
+        "refusal": refusal,
+        "queue_ids": queue_ids,
+        "torrents": torrents,
+        "arr_action": arr_action,
+        "unmonitor_seasons": unmonitor_seasons,
+        "other_requests": other_requests,
+        "delete_media": not other_requests,
+        "media_id": media.get("id"),
+    }
+
+
+def cancel_plan_text(plan):
+    request = plan["request"]
+    media = request.get("media") or {}
+    lines = [
+        "Cancel Seerr request #%s?" % request.get("id"),
+        "%s: %s (%s) — TMDB %s" % (
+            "Movie" if plan["media_type"] == "movie" else "Series",
+            plan["title"],
+            plan["year"] or "?",
+            plan["tmdb_id"],
+        ),
+        "Request: %s | media: %s | profile ID: %s" % (
+            REQUEST_STATUS.get(request.get("status"), str(request.get("status"))),
+            MEDIA_STATUS.get(media.get("status"), str(media.get("status"))),
+            request.get("profileId"),
+        ),
+    ]
+    if plan["media_type"] == "tv":
+        lines.append(
+            "Seasons: " + (", ".join("S%d" % season for season in plan["seasons"]) or "(none recorded)")
+        )
+    lines.append("")
+    lines.append("This will:")
+    if plan["torrents"]:
+        for torrent in plan["torrents"]:
+            size_gb = float(torrent.get("size") or 0) / (1024 ** 3)
+            name = torrent.get("name") or torrent.get("hash")
+            lines.append(
+                " - Remove qBittorrent torrent: %s (%s, %.2f GB)"
+                % (str(name)[:120], qbt_progress_text(torrent), size_gb)
+            )
+    else:
+        lines.append(" - qBittorrent torrents: none matched")
+    if plan["queue_ids"]:
+        lines.append(
+            " - Remove %s queue entr%s: %d"
+            % (
+                "Radarr" if plan["media_type"] == "movie" else "Sonarr",
+                "y" if len(plan["queue_ids"]) == 1 else "ies",
+                len(plan["queue_ids"]),
+            )
+        )
+    if plan["arr_action"] == "delete_movie":
+        lines.append(" - Delete Radarr movie (files included)")
+    elif plan["arr_action"] == "delete_series":
+        lines.append(" - Delete Sonarr series (files included)")
+    elif plan["arr_action"] == "unmonitor":
+        lines.append(
+            " - Unmonitor Sonarr season(s): " + ", ".join("S%d" % season for season in plan["unmonitor_seasons"])
+        )
+    lines.append(" - Delete Seerr request #%s" % request.get("id"))
+    if plan["delete_media"] and plan["media_id"] is not None:
+        lines.append(" - Delete Seerr media record #%s" % plan["media_id"])
+    elif plan["other_requests"]:
+        lines.append(
+            " - Keep Seerr media record (other request(s) remain: %s)"
+            % ", ".join("#%s" % item.get("id") for item in plan["other_requests"])
+        )
+    return "\n".join(lines)
+
+
+def start_cancel_confirm(chat_id, result, request, all_requests=None):
+    if all_requests is None:
+        all_requests = seerr_requests()
+    plan = build_cancel_plan(result, request, all_requests)
+    if plan["refusal"]:
+        send_message(
+            "Cannot cancel %s: %s\nThe Seerr request remains active."
+            % (plan["title"], plan["refusal"])
+        )
+        return False
+    pid = new_pending(
+        chat_id,
+        "cancel_confirm",
+        result={
+            key: result.get(key)
+            for key in ("id", "mediaType", "title", "name", "releaseDate", "firstAirDate")
+        },
+        request_id=request.get("id"),
+    )
+    send_message(
+        cancel_plan_text(plan),
+        buttons(
+            [
+                [button("Confirm cancellation", "p:delok:%s" % pid), button("Keep request", "p:cancel:%s" % pid)]
+            ]
+        ),
+    )
+    return True
+
+
+def prune_pending_grabs(media_type, tmdb_id, seasons, deleted_hashes):
+    pending_grabs = STATE.get("pending_grabs") or {}
+    changed = False
+    for grab_hash, grab in list(pending_grabs.items()):
+        if str(grab_hash).lower() in deleted_hashes:
+            pending_grabs.pop(grab_hash, None)
+            changed = True
+            continue
+        if grab.get("tmdb_id") != tmdb_id or grab.get("media_type") != media_type:
+            continue
+        if media_type == "movie":
+            pending_grabs.pop(grab_hash, None)
+            changed = True
+            continue
+        season = grab.get("season")
+        if isinstance(season, int):
+            if season in seasons:
+                pending_grabs.pop(grab_hash, None)
+                changed = True
+        else:
+            found = torrent_season_numbers(grab.get("release_title", ""))
+            if found and found & seasons:
+                pending_grabs.pop(grab_hash, None)
+                changed = True
+    if changed:
+        STATE["pending_grabs"] = pending_grabs
+        save_state()
+
+
+def execute_cancel(pid, chat_id):
+    pending = PENDING.pop(pid, None)
+    if not pending:
+        send_message("Cancellation expired; run /cancel <title> again.")
+        return
+    result = pending.get("result") or {}
+    request_id = pending.get("request_id")
+    try:
+        all_requests = seerr_requests()
+        target = next((item for item in all_requests if item.get("id") == request_id), None)
+        if target is None:
+            send_message("Seerr request #%s no longer exists; nothing to cancel." % request_id)
+            return
+        plan = build_cancel_plan(result, target, all_requests)
+        if plan["refusal"]:
+            send_message(
+                "Cancellation refused: %s\nThe Seerr request remains active."
+                % plan["refusal"]
+            )
+            return
+        lines = ["Cancelled %s (%s):" % (plan["title"], plan["year"] or "?")]
+        deleted_hashes = set()
+        if plan["torrents"]:
+            hashes = [torrent.get("hash") for torrent in plan["torrents"] if torrent.get("hash")]
+            try:
+                qbt_delete_torrents(hashes, delete_files=True)
+            except Exception as exc:
+                send_message(
+                    "Cancellation aborted before changing Radarr/Sonarr/Seerr: qBittorrent delete failed: "
+                    + str(exc)
+                )
+                return
+            deleted_hashes.update(str(item).lower() for item in hashes)
+            lines.append("- Removed qBittorrent torrent(s): %s" % ", ".join(
+                str(torrent.get("name") or torrent.get("hash"))[:80] for torrent in plan["torrents"]
+            ))
+        else:
+            lines.append("- qBittorrent torrents: none matched")
+        arr_name = "Radarr" if plan["media_type"] == "movie" else "Sonarr"
+        for queue_id in plan["queue_ids"]:
+            if plan["media_type"] == "movie":
+                status, data = radarr_api(
+                    "DELETE",
+                    "/api/v3/queue/%s?removeFromClient=false&blocklist=false&skipRedownload=false&changeCategory=false"
+                    % queue_id,
+                )
+            else:
+                status, data = sonarr_api(
+                    "DELETE",
+                    "/api/v3/queue/%s?removeFromClient=false&blocklist=false&skipRedownload=false&changeCategory=false"
+                    % queue_id,
+                )
+            if status not in (200, 204, 404):
+                send_message(
+                    "Cancellation incomplete before changing Seerr: %s queue delete failed (HTTP %s) %s"
+                    % (arr_name, status, str(data)[:200])
+                )
+                return
+        if plan["queue_ids"]:
+            lines.append("- Removed %s queue entr%s" % (
+                arr_name,
+                "y" if len(plan["queue_ids"]) == 1 else "ies",
+            ))
+        arr_item = plan["arr_item"]
+        if arr_item and plan["arr_action"] == "delete_movie":
+            status, data = radarr_api(
+                "DELETE",
+                "/api/v3/movie/%s?deleteFiles=true&addImportExclusion=false" % arr_item.get("id"),
+            )
+            if status not in (200, 204, 404):
+                send_message(
+                    "Cancellation incomplete before deleting Seerr request: Radarr delete failed (HTTP %s) %s"
+                    % (status, str(data)[:200])
+                )
+                return
+            lines.append("- Deleted Radarr movie (files included)")
+        elif arr_item and plan["arr_action"] == "delete_series":
+            status, data = sonarr_api(
+                "DELETE",
+                "/api/v3/series/%s?deleteFiles=true&addImportExclusion=false" % arr_item.get("id"),
+            )
+            if status not in (200, 204, 404):
+                send_message(
+                    "Cancellation incomplete before deleting Seerr request: Sonarr delete failed (HTTP %s) %s"
+                    % (status, str(data)[:200])
+                )
+                return
+            lines.append("- Deleted Sonarr series (files included)")
+        elif arr_item and plan["arr_action"] == "unmonitor":
+            updated = json.loads(json.dumps(arr_item))
+            for season in updated.get("seasons") or []:
+                if season.get("seasonNumber") in plan["unmonitor_seasons"]:
+                    season["monitored"] = False
+            status, data = sonarr_api("PUT", "/api/v3/series/%s" % arr_item.get("id"), updated)
+            if status not in (200, 202):
+                send_message(
+                    "Cancellation incomplete before deleting Seerr request: Sonarr update failed (HTTP %s) %s"
+                    % (status, str(data)[:200])
+                )
+                return
+            lines.append(
+                "- Unmonitored Sonarr season(s): "
+                + ", ".join("S%d" % season for season in plan["unmonitor_seasons"])
+            )
+        status, data = seerr_api("DELETE", "/api/v1/request/%s" % request_id)
+        if status not in (200, 204, 404):
+            send_message(
+                "Cancellation incomplete: Seerr request delete failed (HTTP %s) %s"
+                % (status, str(data)[:200])
+            )
+            return
+        lines.append("- Deleted Seerr request #%s" % request_id)
+        prune_pending_grabs(
+            plan["media_type"],
+            plan["tmdb_id"],
+            set(plan["seasons"]),
+            deleted_hashes,
+        )
+        if plan["delete_media"] and plan["media_id"] is not None:
+            status, data = seerr_api("DELETE", "/api/v1/media/%s" % plan["media_id"])
+            if status in (200, 204, 404):
+                lines.append("- Deleted Seerr media record #%s" % plan["media_id"])
+            else:
+                lines.append(
+                    "- Warning: Seerr media record #%s not deleted (HTTP %s) %s"
+                    % (plan["media_id"], status, str(data)[:120])
+                )
+        elif plan["other_requests"]:
+            lines.append(
+                "- Kept Seerr media record (other requests remain: %s)"
+                % ", ".join("#%s" % item.get("id") for item in plan["other_requests"])
+            )
+        send_message("\n".join(lines))
+    except Exception as exc:
+        send_message("Cancellation failed: " + str(exc)[:300])
+
+
+def cmd_cancel(chat_id, args):
+    query = args.strip()
+    if not query:
+        pid = LAST_PENDING.get(chat_id)
+        pending = PENDING.pop(pid, None) if pid else None
+        if pending:
+            send_message("Cancelled.")
+        else:
+            send_message("Nothing pending. Use /cancel <title> to cancel a Seerr request.")
+        return
+    results = rank_seerr_results(query, seerr_search(query))
+    if not results:
+        send_message("No Seerr/TMDB result for: " + query)
+        return
+    result = results[0]
+    media_type = result.get("mediaType")
+    tmdb_id = result.get("id")
+    title = result.get("title") if media_type == "movie" else result.get("name")
+    date = result.get("releaseDate") if media_type == "movie" else result.get("firstAirDate")
+    year = (date or "")[:4]
+    all_requests = seerr_requests()
+    requests = request_matches(all_requests, media_type, tmdb_id)
+    if not requests:
+        send_message(
+            "No active Seerr request found for %s (%s)."
+            % (title or query, year or "?")
+        )
+        return
+    if len(requests) == 1:
+        start_cancel_confirm(chat_id, result, requests[0], all_requests)
+        return
+    result_summary = {
+        key: result.get(key)
+        for key in ("id", "mediaType", "title", "name", "releaseDate", "firstAirDate")
+    }
+    request_ids = [request.get("id") for request in requests[:8]]
+    pid = new_pending(
+        chat_id,
+        "cancel_select",
+        result=result_summary,
+        request_ids=request_ids,
+    )
+    lines = [
+        "Multiple Seerr requests found for %s (%s):" % (title or query, year or "?"),
+        "",
+    ]
+    rows = []
+    for index, request in enumerate(requests[:8]):
+        seasons = sorted(seerr_request_seasons(request)) if media_type == "tv" else []
+        media = request.get("media") or {}
+        label = "#%s — %s — media: %s — profile ID %s" % (
+            request.get("id"),
+            REQUEST_STATUS.get(request.get("status"), str(request.get("status"))),
+            MEDIA_STATUS.get(media.get("status"), str(media.get("status"))),
+            request.get("profileId"),
+        )
+        if seasons:
+            label += " — seasons " + ",".join("S%d" % season for season in seasons)
+        lines.append("%d. %s" % (index + 1, label))
+        rows.append([button("Select #%s" % request.get("id"), "p:csel:%s:%d" % (pid, index))])
+    rows.append([button("Cancel", "p:cancel:%s" % pid)])
+    send_message("\n".join(lines), buttons(rows))
 
 
 def show_enqueue_message(chat_id, text, markup):
@@ -1917,6 +2441,7 @@ def register_pending_grab(torrent_hash, pending, release, assessment):
         "title": pending["title"],
         "release_title": release.get("title"),
         "profile": pending["profile"],
+        "season": pending.get("season"),
         "verdict": assessment["verdict"],
         "added_at": time.time(),
         "complete_notified": False,
@@ -2103,6 +2628,37 @@ def handle_callback(chat_id, callback_id, data, message):
             edit_message(chat_id, message_id, "This action has expired.", None)
         else:
             send_message("This action has expired.")
+        return
+    if action == "csel":
+        if pending.get("kind") != "cancel_select":
+            send_message("This action has expired.")
+            return
+        try:
+            index = int(parts[3])
+            request_id = (pending.get("request_ids") or [])[index]
+        except Exception:
+            send_message("Invalid selection.")
+            return
+        PENDING.pop(pid, None)
+        all_requests = seerr_requests()
+        request = next((item for item in all_requests if item.get("id") == request_id), None)
+        if request is None:
+            if message_id:
+                edit_message(chat_id, message_id, "Seerr request #%s no longer exists." % request_id, None)
+            else:
+                send_message("Seerr request #%s no longer exists." % request_id)
+            return
+        if message_id:
+            edit_message(chat_id, message_id, "Request #%s selected; confirmation sent below." % request_id, None)
+        start_cancel_confirm(chat_id, pending.get("result") or {}, request, all_requests)
+        return
+    if action == "delok":
+        if pending.get("kind") != "cancel_confirm":
+            send_message("This action has expired.")
+            return
+        execute_cancel(pid, chat_id)
+        if message_id:
+            edit_message(chat_id, message_id, "Cancellation processed.", None)
         return
     if action == "reqpick":
         index = int(parts[3])

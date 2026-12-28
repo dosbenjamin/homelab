@@ -354,8 +354,18 @@ Commands:
   by normalized title or infohash, or an HTTP 409/`Fails.` response for a
   torrent that already exists, is reported as already present and tracked
   instead of failing.
+- `/cancel <title>` — cancel an active Seerr request for a movie or series
+  after inline confirmation. It lists the exact qBittorrent torrents, Arr queue
+  entries and Radarr/Sonarr changes first, then deletes incomplete torrents
+  with files, clears the queue entries and removes the Radarr movie or Sonarr
+  series. For series it unmonitors cancelled seasons when another Seerr request
+  or imported season remains; otherwise it deletes the unused series. It
+  deletes the Seerr request and, when no other request uses it, the Seerr media
+  record. Titles already imported or available in Seerr/Jellyfin are refused so
+  library media is never deleted. No-argument `/cancel` still cancels the
+  current pending interactive action.
 - `/diagnose <title>` — Radarr/Sonarr release-search rejection summary.
-- `/confirm`, `/cancel`, `/help`.
+- `/confirm`, `/cancel`, `/cancel <title>`, `/help`.
 
 The command `sudo -n homelab-media-bot --once "<command>"` on the Pi runs one
 command without Telegram for diagnostics.

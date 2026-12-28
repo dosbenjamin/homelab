@@ -35,6 +35,16 @@ credentials:
   create the official request through the Seerr API after confirmation.
 - `/status [title]`: report Seerr request/media status, Radarr/Sonarr library
   state, Arr queue and qBittorrent progress.
+- `/cancel <title>`: cancel an active Seerr request after explicit inline
+  confirmation. It matches the request's Radarr/Sonarr item and related
+  qBittorrent torrents (Arr queue, pending bot grabs and normalized title/year
+  within the expected category), deletes incomplete torrents with their files,
+  removes Arr queue entries, deletes the Radarr movie or Sonarr series, or
+  unmonitors cancelled series seasons when other requests or imported seasons
+  remain, then deletes the Seerr request and its now-unused media record.
+  Requests with imported files or Seerr availability are refused so library
+  media is never deleted. No-argument `/cancel` still aborts the current
+  pending interactive action.
 - `/find <title> [profile] [season]`: localized Prowlarr fallback search using
   title variants from Radarr/Sonarr metadata, Roman/Arabic numeral conversion,
   with/without-year variants and strict matching against the target title.
@@ -61,6 +71,9 @@ credentials:
   profile violations. Bypassing the profile is always explicit and audited.
 - Manual grabs can temporarily bypass profile quality safeguards (e.g. FR LQ
   groups such as EXTREME or 720p fallback); the user sees the reasons first.
+- Request cancellation never removes imported library media: `/cancel <title>`
+  refuses available titles and shows the exact torrents, queue entries and Arr
+  changes before confirmation.
 - Bot availability does not affect the media stack if the service stops; its
   pending interactive actions live in memory and expire, while confirmed grab
   tracking persists under `/var/lib/homelab-media-bot`.
