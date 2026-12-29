@@ -44,6 +44,7 @@ in
         caddy.enable = false;
 
         jellyfin = {
+          system.serverName = "Jellyfin";
           enable = true;
           openFirewall = false;
           # Bind IPv4 all-interfaces so LAN clients (including Chromecast) and
