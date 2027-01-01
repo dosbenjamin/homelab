@@ -9,7 +9,7 @@ let
   homepagePort = 3000;
   healthHttpPort = 8099;
   healthDirectory = "/run/homelab-health";
-  notifyDirectory = "/var/lib/homelab-notify";
+  healthStateDirectory = "/var/lib/homelab-health";
   backupEnabled = builtins.pathExists ../../secrets/backup.json;
   telegramEnabled = builtins.pathExists ../../secrets/telegram.json;
   telegramSender = import ./telegram-sender.nix { inherit pkgs; };
@@ -17,449 +17,7 @@ let
 
   healthCheck = pkgs.writeScriptBin "homelab-health-check" ''
     #!${pkgs.python3}/bin/python3
-    import datetime
-    import json
-    import os
-    import shutil
-    import socket
-    import subprocess
-    import time
-    import urllib.error
-    import urllib.request
-    from pathlib import Path
-
-    STATUS_DIR = Path("${healthDirectory}")
-    STATUS_FILE = STATUS_DIR / "status.json"
-    SMART_CACHE = STATUS_DIR / "smart.json"
-    NOTIFY_STATE = Path("${notifyDirectory}/state.json")
-    NOTIFY_ENABLED = os.environ.get("HOMELAB_TELEGRAM_NOTIFY") == "1"
-    NOTIFY_BOOT_GRACE_SECONDS = 420
-    UPTIME_FILE = Path("/proc/uptime")
-    BACKUP_MARKER = Path("/var/lib/homelab-backup/last-success")
-    BACKUP_ENABLED = os.environ.get("HOMELAB_BACKUP_ENABLED") == "1"
-    BACKUP_WARN_HOURS = 26.0
-    BACKUP_ERROR_HOURS = 48.0
-    MEDIA_ROOT = "/srv/homelab-media"
-    SMART_DEVICE = "/dev/disk/by-id/ata-ST2000DM001-1CH164_Z1E66CLJ"
-    SMART_TTL = 6 * 3600
-    SMART_FAILURE_TTL = 600
-    UNITS = [
-        "cloudflared-homelab-pi.service",
-        "sshd.service",
-        "jellyfin-ready.target",
-        "radarr-ready.target",
-        "sonarr-ready.target",
-        "prowlarr-ready.target",
-        "qbittorrent-ready.target",
-        "seerr-ready.target",
-        "recyclarr-ready.target",
-        "bazarr.service",
-        "flaresolverr.service",
-    ]
-    ARR_HEALTH = [
-        ("Radarr", "http://127.0.0.1:7878/api/v3/health", "HOMEPAGE_VAR_RADARR_API_KEY"),
-        ("Sonarr", "http://127.0.0.1:8989/api/v3/health", "HOMEPAGE_VAR_SONARR_API_KEY"),
-        ("Prowlarr", "http://127.0.0.1:9696/api/v1/health", "HOMEPAGE_VAR_PROWLLARR_API_KEY"),
-    ]
-
-
-    def add_issue(issues, severity, check, message):
-        issues.append({"severity": severity, "check": check, "message": message})
-
-
-    def run(args, timeout=10):
-        try:
-            return subprocess.run(
-                args,
-                capture_output=True,
-                text=True,
-                timeout=timeout,
-                check=False,
-            )
-        except (OSError, subprocess.SubprocessError):
-            return None
-
-
-    def http_get(url, headers=None, timeout=3):
-        request = urllib.request.Request(url, headers=headers or {})
-        try:
-            with urllib.request.urlopen(request, timeout=timeout) as response:
-                body = response.read(65536).decode("utf-8", "replace")
-                return response.status, body
-        except urllib.error.HTTPError as exc:
-            return exc.code, ""
-        except Exception:
-            return None, ""
-
-
-    def disk_percent(path):
-        usage = shutil.disk_usage(path)
-        return round((usage.used / usage.total) * 100.0, 1)
-
-
-    def check_temperature(issues):
-        try:
-            raw = Path("/sys/class/thermal/thermal_zone0/temp").read_text().strip()
-            value = round(int(raw) / 1000.0, 1)
-        except Exception as exc:
-            add_issue(issues, "warn", "temperature", "capteur indisponible: " + str(exc))
-            return None
-
-        if value >= 80.0:
-            add_issue(issues, "error", "temperature", str(value) + " C (seuil critique 80 C)")
-        elif value >= 70.0:
-            add_issue(issues, "warn", "temperature", str(value) + " C (seuil d'alerte 70 C)")
-        return value
-
-
-    def check_disks(issues):
-        root_pct = disk_percent("/")
-        if root_pct >= 90.0:
-            add_issue(issues, "error", "root-disk", "SD utilisee a " + str(root_pct) + " %")
-        elif root_pct >= 80.0:
-            add_issue(issues, "warn", "root-disk", "SD utilisee a " + str(root_pct) + " %")
-
-        media_mounted = os.path.ismount(MEDIA_ROOT)
-        media_pct = None
-        if not media_mounted:
-            add_issue(issues, "error", "media-mount", MEDIA_ROOT + " n'est pas monte")
-        else:
-            try:
-                if os.stat(MEDIA_ROOT).st_dev == os.stat("/").st_dev:
-                    add_issue(
-                        issues,
-                        "error",
-                        "media-mount",
-                        MEDIA_ROOT + " partage le systeme de fichiers de la SD",
-                    )
-                media_pct = disk_percent(MEDIA_ROOT)
-                if media_pct >= 90.0:
-                    add_issue(issues, "error", "media-disk", "USB utilise a " + str(media_pct) + " %")
-                elif media_pct >= 80.0:
-                    add_issue(issues, "warn", "media-disk", "USB utilise a " + str(media_pct) + " %")
-            except OSError as exc:
-                add_issue(issues, "error", "media-disk", "lecture de " + MEDIA_ROOT + " impossible: " + str(exc))
-        return root_pct, media_pct, media_mounted
-
-
-    def check_smart(issues):
-        try:
-            if SMART_CACHE.exists():
-                cached = json.loads(SMART_CACHE.read_text())
-                ttl = SMART_TTL if cached.get("ok") else SMART_FAILURE_TTL
-                if time.time() - float(cached.get("timestamp", 0)) < ttl:
-                    ok = cached.get("ok")
-                    detail = cached.get("detail", "")
-                    if ok is True:
-                        return
-                    add_issue(issues, "error", "smart", detail or "SMART en echec")
-                    return
-        except Exception:
-            pass
-
-        result = run(["smartctl", "--json=o", "-H", SMART_DEVICE])
-        ok = False
-        detail = "smartctl indisponible"
-        if result is not None:
-            try:
-                payload = json.loads(result.stdout or "")
-                passed = (payload.get("smart_status") or {}).get("passed")
-                if passed is True:
-                    ok = True
-                    detail = "SMART PASSED"
-                elif passed is False:
-                    detail = "SMART FAILED"
-                else:
-                    detail = "statut SMART indisponible"
-            except Exception:
-                detail = "sortie smartctl illisible"
-                if (result.stderr or "").strip():
-                    detail += ": " + (result.stderr.strip().splitlines()[-1])
-
-        try:
-            SMART_CACHE.write_text(
-                json.dumps({"timestamp": time.time(), "ok": ok, "detail": detail})
-            )
-        except OSError:
-            pass
-        if not ok:
-            add_issue(issues, "error", "smart", detail)
-
-
-    def check_services(issues):
-        failed = []
-        result = run(["systemctl", "--failed", "--no-legend", "--plain"])
-        if result is None:
-            add_issue(issues, "error", "systemd", "systemctl indisponible")
-        elif result.returncode == 0:
-            for line in result.stdout.splitlines():
-                fields = line.split()
-                if fields and fields[0] in ("●", "*", "×"):
-                    fields = fields[1:]
-                if fields:
-                    failed.append(fields[0])
-        if failed:
-            add_issue(issues, "error", "systemd", "unites en echec: " + ", ".join(sorted(set(failed))))
-
-        for unit in UNITS:
-            result = run(["systemctl", "is-active", unit])
-            state = "unknown"
-            if result is not None:
-                state = (result.stdout or result.stderr or "unknown").strip()
-            if state != "active":
-                add_issue(issues, "error", "service", unit + ": " + state)
-
-
-    def check_http_services(issues):
-        code, _ = http_get("http://127.0.0.1:8096/health")
-        if code != 200:
-            add_issue(issues, "error", "jellyfin", "healthcheck HTTP " + str(code or "injoignable"))
-
-        code, _ = http_get("http://${webAddress}:5055/api/v1/status")
-        if code != 200:
-            add_issue(issues, "error", "seerr", "API statut HTTP " + str(code or "injoignable"))
-
-        code, _ = http_get("http://127.0.0.1:8282/")
-        if code != 200:
-            add_issue(issues, "error", "qbittorrent", "interface HTTP " + str(code or "injoignable"))
-
-        bazarr_key = os.environ.get("HOMEPAGE_VAR_BAZARR_API_KEY", "")
-        if not bazarr_key:
-            add_issue(issues, "error", "bazarr", "cle API Bazarr absente")
-        else:
-            code, _ = http_get(
-                "http://127.0.0.1:6767/api/system/status",
-                {"X-API-KEY": bazarr_key},
-            )
-            if code != 200:
-                add_issue(issues, "error", "bazarr", "API statut HTTP " + str(code or "injoignable"))
-
-        for name, url, env_name in ARR_HEALTH:
-            key = os.environ.get(env_name, "")
-            if not key:
-                add_issue(issues, "error", name.lower(), "cle API absente")
-                continue
-            code, body = http_get(url, {"X-Api-Key": key})
-            if code != 200:
-                add_issue(
-                    issues,
-                    "error",
-                    name.lower(),
-                    "API sante HTTP " + str(code or "injoignable"),
-                )
-                continue
-            try:
-                items = json.loads(body)
-            except Exception:
-                add_issue(issues, "error", name.lower(), "reponse de sante invalide")
-                continue
-            if not isinstance(items, list):
-                add_issue(issues, "error", name.lower(), "reponse de sante inattendue")
-                continue
-            for item in items:
-                if not isinstance(item, dict):
-                    continue
-                source = str(item.get("source", "")).strip()
-                severity = "error" if str(item.get("type", "warning")).lower() == "error" else "warn"
-                if source in ("UpdateCheck", "ServerSideNotificationService"):
-                    severity = "warn"
-                message = str(item.get("message", "")).strip()
-                text = (source + ": " + message) if source else message
-                if text:
-                    add_issue(issues, severity, name.lower(), text)
-
-
-    def check_backup(issues):
-        if not BACKUP_ENABLED:
-            add_issue(issues, "warn", "backup", "sauvegarde Restic non configuree")
-            return "desactivee"
-        if not BACKUP_MARKER.exists():
-            add_issue(issues, "error", "backup", "aucune sauvegarde reussie")
-            return "jamais"
-        try:
-            stamp = float(BACKUP_MARKER.read_text().strip())
-        except Exception:
-            stamp = BACKUP_MARKER.stat().st_mtime
-        age_hours = max(0.0, (time.time() - stamp) / 3600.0)
-        label = format(age_hours, ".1f") + " h"
-        if age_hours >= BACKUP_ERROR_HOURS:
-            add_issue(issues, "error", "backup", "derniere sauvegarde il y a " + label)
-        elif age_hours >= BACKUP_WARN_HOURS:
-            add_issue(issues, "warn", "backup", "derniere sauvegarde il y a " + label)
-        return label
-
-
-    def send_telegram(message):
-        sender = os.environ.get("HOMELAB_TELEGRAM_SEND", "")
-        if not sender:
-            print("homelab-health: telegram sender missing")
-            return False
-        try:
-            result = subprocess.run(
-                [sender],
-                input=message,
-                text=True,
-                capture_output=True,
-                timeout=20,
-                check=False,
-            )
-        except Exception as exc:
-            print("homelab-health: telegram send failed: " + str(exc))
-            return False
-        if result.returncode != 0:
-            detail = (result.stderr or "").strip().splitlines()
-            print(
-                "homelab-health: telegram send failed: "
-                + (detail[-1] if detail else "exit " + str(result.returncode))
-            )
-            return False
-        return True
-
-
-    def load_notification_errors():
-        try:
-            data = json.loads(NOTIFY_STATE.read_text())
-            errors = data.get("errors", [])
-            if isinstance(errors, list):
-                return sorted(set(str(item) for item in errors))
-        except Exception:
-            pass
-        return []
-
-
-    def save_notification_errors(errors):
-        try:
-            NOTIFY_STATE.parent.mkdir(parents=True, exist_ok=True)
-            temporary = NOTIFY_STATE.with_suffix(".tmp")
-            temporary.write_text(
-                json.dumps(
-                    {
-                        "errors": sorted(errors),
-                        "updated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(
-                            timespec="seconds"
-                        ),
-                    },
-                    indent=2,
-                    sort_keys=True,
-                )
-                + "\n"
-            )
-            os.chmod(temporary, 0o600)
-            os.replace(temporary, NOTIFY_STATE)
-        except OSError as exc:
-            print("homelab-health: notification state write failed: " + str(exc))
-
-
-    def notify_errors(payload, issues):
-        if not NOTIFY_ENABLED:
-            return
-        try:
-            uptime = float(UPTIME_FILE.read_text().split()[0])
-        except Exception:
-            uptime = None
-        if uptime is not None and uptime < NOTIFY_BOOT_GRACE_SECONDS:
-            return
-        current = sorted(
-            set(
-                issue["check"] + ": " + issue["message"]
-                for issue in issues
-                if issue["severity"] == "error"
-            )
-        )
-        previous = load_notification_errors()
-        if current == previous:
-            return
-        new_errors = sorted(set(current) - set(previous))
-        resolved = sorted(set(previous) - set(current))
-        hostname = socket.gethostname()
-        stamp = datetime.datetime.now().astimezone().strftime("%Y-%m-%d %H:%M %Z")
-        if not current and previous:
-            message = (
-                "["
-                + hostname
-                + "] ERREUR RESOLUE ("
-                + stamp
-                + ")\nAucune erreur en cours ("
-                + str(payload["warnings"])
-                + " avertissements restants).\nDashboard : http://10.201.0.2:3000\n"
-            )
-            if send_telegram(message):
-                save_notification_errors([])
-            return
-        if not new_errors:
-            lines = ["[" + hostname + "] ERREUR RESOLUE PARTIELLEMENT (" + stamp + ")"]
-            lines.append("Problemes resolus :")
-            lines.extend("- " + item for item in resolved)
-            lines.append("Erreurs en cours (" + str(len(current)) + ") :")
-            lines.extend("- " + item for item in current)
-            lines.append("Dashboard : http://10.201.0.2:3000")
-            if send_telegram("\n".join(lines) + "\n"):
-                save_notification_errors(current)
-            return
-        lines = ["[" + hostname + "] ERREUR (" + stamp + ")"]
-        if new_errors == current and not resolved:
-            lines.append("Erreurs en cours (" + str(len(current)) + ") :")
-            lines.extend("- " + item for item in current)
-        else:
-            if new_errors:
-                lines.append("Nouveaux problemes :")
-                lines.extend("- " + item for item in new_errors)
-            if resolved:
-                lines.append("Resolus :")
-                lines.extend("- " + item for item in resolved)
-            lines.append("Erreurs en cours (" + str(len(current)) + ") :")
-            lines.extend("- " + item for item in current)
-        lines.append("Dashboard : http://10.201.0.2:3000")
-        if send_telegram("\n".join(lines) + "\n"):
-            save_notification_errors(current)
-
-
-    def main():
-        issues = []
-        temperature = check_temperature(issues)
-        root_pct, media_pct, media_mounted = check_disks(issues)
-        check_smart(issues)
-        check_services(issues)
-        check_http_services(issues)
-        backup = check_backup(issues)
-
-        errors = sum(1 for issue in issues if issue["severity"] == "error")
-        warnings = sum(1 for issue in issues if issue["severity"] == "warn")
-        status = "error" if errors else "warn" if warnings else "ok"
-        status_label = {"ok": "OK", "warn": "ATTENTION", "error": "ERREUR"}[status]
-
-        payload = {
-            "status": status,
-            "status_label": status_label,
-            "issues": len(issues),
-            "errors": errors,
-            "warnings": warnings,
-            "temperature_c": temperature,
-            "temperature": (format(temperature, ".1f") + " C") if temperature is not None else "n/a",
-            "root_disk_pct": root_pct,
-            "root_disk": format(root_pct, ".1f") + " %",
-            "media_mounted": media_mounted,
-            "media_disk_pct": media_pct,
-            "media_disk": (format(media_pct, ".1f") + " %") if media_pct is not None else "absent",
-            "backup": backup,
-            "checked_at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
-            "details": issues,
-        }
-
-        STATUS_DIR.mkdir(parents=True, exist_ok=True)
-        temporary = STATUS_FILE.with_suffix(".tmp")
-        temporary.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n")
-        os.chmod(temporary, 0o644)
-        os.replace(temporary, STATUS_FILE)
-        print("homelab-health: " + status + " (" + str(errors) + " erreurs, " + str(warnings) + " avertissements)")
-        try:
-            notify_errors(payload, issues)
-        except Exception as exc:
-            print("homelab-health: notification error: " + str(exc))
-
-
-    if __name__ == "__main__":
-        main()
+    ${builtins.readFile ./health-check.py}
   '';
 
   healthHttp = pkgs.writeScriptBin "homelab-health-http" ''
@@ -550,9 +108,9 @@ in
   };
 
   systemd.tmpfiles.settings."20-homelab-health" = {
-    ${healthDirectory} = {
+    ${healthStateDirectory} = {
       d = {
-        mode = "0755";
+        mode = "0750";
         user = "root";
         group = "root";
       };
@@ -809,10 +367,23 @@ in
       ]
       ++ lib.optional telegramEnabled config.sops.templates."homelab-telegram.env".path;
       TimeoutStartSec = "90s";
+      RuntimeDirectory = "homelab-health";
+      RuntimeDirectoryMode = "0755";
+      StateDirectory = [ "homelab-health" ] ++ lib.optional telegramEnabled "homelab-notify";
       PrivateTmp = true;
       ProtectHome = true;
       ProtectSystem = "strict";
-      ReadWritePaths = [ healthDirectory ] ++ lib.optional telegramEnabled notifyDirectory;
+      ProtectKernelTunables = true;
+      ProtectKernelModules = true;
+      ProtectControlGroups = true;
+      RestrictSUIDSGID = true;
+      LockPersonality = true;
+      MemoryDenyWriteExecute = true;
+      RestrictAddressFamilies = [
+        "AF_INET"
+        "AF_INET6"
+        "AF_UNIX"
+      ];
       NoNewPrivileges = true;
     };
   };

@@ -16,10 +16,10 @@ let
     export PATH=${lib.makeBinPath [ pkgs.coreutils ]}
     hostname=$(cat /proc/sys/kernel/hostname)
     stamp=$(date '+%Y-%m-%d %H:%M %Z')
-    printf '[%s] SAUVEGARDE EN ECHEC (%s)\n' "$hostname" "$stamp"
-    printf '%s\n' "La sauvegarde Restic homelab-state a echoue."
-    printf '%s\n' "Verifier sur le Pi : sudo journalctl -u restic-backups-homelab-state.service"
-    printf '%s\n' "Dashboard : http://10.201.0.2:3000"
+    printf '[%s] BACKUP FAILED (%s)\n' "$hostname" "$stamp"
+    printf '%s\n' "The homelab-state Restic backup failed."
+    printf '%s\n' "Check on the Pi: sudo journalctl -u restic-backups-homelab-state.service"
+    printf '%s\n' "Dashboard: http://10.201.0.2:3000"
   '';
 
   testMessage = pkgs.writeShellScript "homelab-telegram-test-message" ''
@@ -27,9 +27,9 @@ let
     export PATH=${lib.makeBinPath [ pkgs.coreutils ]}
     hostname=$(cat /proc/sys/kernel/hostname)
     stamp=$(date '+%Y-%m-%d %H:%M %Z')
-    printf '[%s] TEST TELEGRAM (%s)\n' "$hostname" "$stamp"
-    printf '%s\n' "Les notifications Telegram du homelab fonctionnent."
-    printf '%s\n' "Dashboard : http://10.201.0.2:3000"
+    printf '[%s] TELEGRAM TEST (%s)\n' "$hostname" "$stamp"
+    printf '%s\n' "Homelab Telegram notifications are working."
+    printf '%s\n' "Dashboard: http://10.201.0.2:3000"
   '';
 
   backupFailureNotify = pkgs.writeShellScript "homelab-backup-failure-notify" ''
@@ -85,7 +85,21 @@ in
           EnvironmentFile = config.sops.templates."homelab-telegram.env".path;
           ExecStart = "${telegramTestNotify}";
           TimeoutStartSec = "30s";
+          DynamicUser = true;
           PrivateTmp = true;
+          ProtectHome = true;
+          ProtectSystem = "strict";
+          ProtectKernelTunables = true;
+          ProtectKernelModules = true;
+          ProtectControlGroups = true;
+          RestrictSUIDSGID = true;
+          LockPersonality = true;
+          MemoryDenyWriteExecute = true;
+          RestrictAddressFamilies = [
+            "AF_INET"
+            "AF_INET6"
+            "AF_UNIX"
+          ];
           NoNewPrivileges = true;
         };
       };
@@ -104,7 +118,21 @@ in
           EnvironmentFile = config.sops.templates."homelab-telegram.env".path;
           ExecStart = "${backupFailureNotify}";
           TimeoutStartSec = "30s";
+          DynamicUser = true;
           PrivateTmp = true;
+          ProtectHome = true;
+          ProtectSystem = "strict";
+          ProtectKernelTunables = true;
+          ProtectKernelModules = true;
+          ProtectControlGroups = true;
+          RestrictSUIDSGID = true;
+          LockPersonality = true;
+          MemoryDenyWriteExecute = true;
+          RestrictAddressFamilies = [
+            "AF_INET"
+            "AF_INET6"
+            "AF_UNIX"
+          ];
           NoNewPrivileges = true;
         };
       };

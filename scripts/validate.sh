@@ -20,6 +20,10 @@ fi
 echo "==> Flake checks (${flake_ref})"
 "${nix_cmd[@]}" flake check "$flake_ref"
 
+echo "==> Python checks"
+python3 -m py_compile hosts/homelab-pi/media-bot.py hosts/homelab-pi/telegram-send.py hosts/homelab-pi/health-check.py
+python3 -m unittest discover -s tests -p 'test_*.py'
+
 echo "==> Whitespace check"
 if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
   git diff --check

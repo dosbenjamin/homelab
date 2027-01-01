@@ -34,6 +34,7 @@ QBIT_PASSWORD = os.environ.get("QBITTORRENT_PASSWORD", "")
 STATE_DIR = Path(os.environ.get("STATE_DIRECTORY", "/var/lib/homelab-media-bot"))
 STATE_FILE = STATE_DIR / "state.json"
 DRY_RUN = False
+READ_ONLY = os.environ.get("MEDIA_BOT_READ_ONLY", "").lower() in ("1", "true", "yes")
 PENDING = {}
 LAST_PENDING = {}
 STATE = {"pending_grabs": {}}
@@ -66,6 +67,10 @@ _QBIT_OPENER = None
 
 def log(message):
     print(message, file=sys.stderr, flush=True)
+
+
+def audit(message):
+    print("audit: " + safe_text(message), file=sys.stderr, flush=True)
 
 
 def safe_text(value):
@@ -592,6 +597,7 @@ def qbt_add_link(link, category, save_path=None):
         save_path = (categories.get(category) or {}).get("savePath") or (
             "/srv/homelab-media/downloads/torrent/" + category
         )
+    audit("qbt_add_link category=%s save_path=%s" % (category, save_path))
     form = urllib.parse.urlencode(
         {
             "urls": link,
@@ -616,6 +622,7 @@ def qbt_add_torrent_bytes(torrent_bytes, filename, category, save_path=None):
         save_path = (categories.get(category) or {}).get("savePath") or (
             "/srv/homelab-media/downloads/torrent/" + category
         )
+    audit("qbt_add_torrent category=%s save_path=%s filename=%s" % (category, save_path, filename))
     boundary = "----homelab" + secrets.token_hex(8)
     parts = []
 
@@ -707,6 +714,7 @@ def qbt_delete_torrents(hashes, delete_files=True):
     hashes = sorted({str(item).lower() for item in hashes if item})
     if not hashes:
         return
+    audit("qbt_delete hashes=%s delete_files=%s" % (",".join(hashes), delete_files))
     form = urllib.parse.urlencode(
         {
             "hashes": "|".join(hashes),
@@ -1228,7 +1236,7 @@ def torrent_matches_media(torrent_name, arr_item, media_type):
 
 
 def help_text():
-    return (
+    lines = [
         "Homelab media bot commands:\n\n"
         "/request <title> [profile] [seasons] - search Seerr/TMDB, choose result and confirm a Seerr request.\n"
         "  Profiles: vostfr (default), vf, vostfr4k, vf4k. French original movies/series default to vf. Series seasons: e.g. 1,2 or all.\n"
@@ -1239,7 +1247,10 @@ def help_text():
         "/cancel <title> - cancel an active Seerr request and remove its downloads/Arr entry after confirmation.\n"
         "/help - this help.\n\n"
         "Commands and replies are in English. Only the configured chat ID is allowed."
-    )
+    ]
+    if READ_ONLY:
+        lines.append("Read-only mode is enabled: mutating actions are blocked.")
+    return "\n".join(lines)
 
 
 def parse_request_args(text):
@@ -1501,6 +1512,10 @@ def create_seerr_request(pid, chat_id):
     if not pending:
         send_message("Request expired; start again with /request.")
         return
+    if READ_ONLY:
+        PENDING[pid] = pending
+        send_message("Read-only mode: Seerr request creation is disabled.")
+        return
     media_type = pending["media_type"]
     tmdb_id = pending["tmdb_id"]
     profile_name = PROFILES[pending["profile"]]["name"]
@@ -1536,9 +1551,20 @@ def create_seerr_request(pid, chat_id):
         payload["serverId"] = server_id
     if media_type == "tv":
         payload["seasons"] = pending.get("selected_seasons") or "all"
+    audit(
+        "create_request chat=%s tmdb=%s type=%s profile=%s seasons=%s"
+        % (
+            chat_id,
+            tmdb_id,
+            media_type,
+            profile_name,
+            payload.get("seasons") if media_type == "tv" else None,
+        )
+    )
     status, data = seerr_api("POST", "/api/v1/request", payload)
     if status in (200, 201):
         req_id = data.get("id") if isinstance(data, dict) else "?"
+        audit("create_request_done chat=%s request_id=%s tmdb=%s" % (chat_id, req_id, tmdb_id))
         text = "Seerr request created: #%s — %s — %s" % (
             req_id,
             pending.get("display_title"),
@@ -2230,6 +2256,10 @@ def execute_cancel(pid, chat_id):
     if not pending:
         send_message("Cancellation expired; run /cancel <title> again.")
         return
+    if READ_ONLY:
+        PENDING[pid] = pending
+        send_message("Read-only mode: cancellation is disabled.")
+        return
     result = pending.get("result") or {}
     request_id = pending.get("request_id")
     try:
@@ -2245,6 +2275,18 @@ def execute_cancel(pid, chat_id):
                 % plan["refusal"]
             )
             return
+        audit(
+            "cancel_execute chat=%s request=%s tmdb=%s type=%s title=%s seasons=%s torrents=%s"
+            % (
+                chat_id,
+                request_id,
+                plan.get("tmdb_id"),
+                plan.get("media_type"),
+                plan.get("title"),
+                plan.get("seasons"),
+                [str(t.get("hash") or "")[:12] for t in plan.get("torrents") or []],
+            )
+        )
         lines = ["Cancelled %s (%s):" % (plan["title"], plan["year"] or "?")]
         deleted_hashes = set()
         if plan["torrents"]:
@@ -2485,6 +2527,10 @@ def grab_candidate(pid, chat_id):
     pending = PENDING.pop(pid, None)
     if not pending:
         send_message("Grab expired; start again with /find.")
+        return
+    if READ_ONLY:
+        PENDING[pid] = pending
+        send_message("Read-only mode: manual grab is disabled.")
         return
     release, assessment = pending["candidate"]
     media_type = pending["media_type"]

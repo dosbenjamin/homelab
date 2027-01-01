@@ -7,10 +7,6 @@
 let
   cfg = config.nixflix.jellyfin;
 
-  basePath = lib.optionalString (
-    cfg.network.baseUrl != ""
-  ) "/${lib.removeSuffix "/" (lib.removePrefix "/" cfg.network.baseUrl)}";
-
   apiBaseUrl =
     if cfg.network.baseUrl == "" then
       "http://${cfg.connectionAddress}:${toString cfg.network.internalHttpPort}"
