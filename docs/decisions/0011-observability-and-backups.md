@@ -62,4 +62,4 @@ UIs do not need to be exposed. Cloudflare R2 was chosen as the backup target.
   files beside media. Those remain re-obtainable from authorized sources.
 - The restore drill, simulated-failure check and boot verification succeeded
   on 2026-12-27; results are recorded in
-  [observability and backups](../observability-and-backups.md#verification-results-2026-12-27).
+  [backup/restore drill runbook](../runbooks/backup-restore-drill.md#last-verified-drill-2026-12-27).

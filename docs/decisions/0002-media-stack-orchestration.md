@@ -30,7 +30,7 @@ This decision selects the orchestration layer. The production configuration
 uses encrypted media credentials, persistent storage paths and approved
 sources. Automated acquisition through a scoped indexer and enrolled-client
 playback were delivered and verified in the temporary fixture and the
-production deployment; see the [verified media stack](../media-stack.md#verified-on-pi-2026-12-26).
+production deployment; see the [media verification runbook](../runbooks/media-verification.md).
 
 ## Consequences
 
@@ -51,7 +51,7 @@ native Bazarr together. The fixture declared movie and series directories and
 used placeholder runtime credential paths. Both reverse proxies were disabled
 and the evaluated firewall had empty TCP and UDP allowlists. The host nixpkgs
 pin was used to construct the system. Nixflix kept its upstream input lock.
-The closure was built locally with `nix build --no-link`. Temporary Pi trials supplied runtime evidence; the production verification is recorded in the [media stack configuration](../media-stack.md#verified-on-pi-2026-12-26).
+The closure was built locally with `nix build --no-link`. Temporary Pi trials supplied runtime evidence; the production verification is recorded in the [media verification runbook](../runbooks/media-verification.md).
 
 The main application units declare dedicated service users. Bazarr defaults
 to its own group, so access to media and permission to write subtitles still
@@ -69,7 +69,7 @@ restore, encrypted credentials, the confined Jellyfin API-key bootstrap helper
 and authorized acquisition. Those temporary outputs and fixtures have been
 retired after production verification; their detailed results remain in Git
 history and the production results are recorded in the
-[media stack configuration](../media-stack.md#verified-on-pi-2026-12-26).
+[media verification runbook](../runbooks/media-verification.md).
 See [systemd execution environment](https://www.freedesktop.org/software/systemd/man/latest/systemd.exec.html).
 
 ## References

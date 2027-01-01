@@ -65,4 +65,4 @@ configuration service.
   HTTP assets, the branding CSS, the admin display preferences and the browser
   rendering after a hard refresh were verified live; the Pi was rebooted so
   generation 13 is the booted system.
-  See the [theme verification](../media-stack.md#abyss-theme-verification-2026-12-26).
+  See the [Abyss theme verification](../runbooks/media-verification.md#abyss-theme-verification-2026-12-26).

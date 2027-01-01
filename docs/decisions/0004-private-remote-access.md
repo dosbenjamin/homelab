@@ -78,7 +78,7 @@ This section records the initial dedicated `10.201.0.3` Seerr route. On
 2026-12-27 the web addresses were consolidated onto `10.201.0.2` (Jellyfin
 8096, Seerr 5055) and Jellyfin gained scoped LAN access for Chromecast; see
 [ADR 0009](0009-local-jellyfin-and-web-address.md) and the
-[media stack notes](../media-stack.md#private-web-route-and-local-jellyfin-access).
+[media stack reference](../media-stack.md#access-and-network).
 
 Seerr uses the same dedicated-address pattern on the next free private address,
 `10.201.0.3/32`, bound to loopback. The Pi firewall accepts only loopback
@@ -96,7 +96,7 @@ HTTP 200 over `10.201.0.3:5055`; TCP 22 and 8096 on `10.201.0.3` timed out,
 while Jellyfin remained reachable on `10.201.0.2:8096`. Generation 13
 (`/nix/store/5836asf4xmbzdkypxpcsracnb16if31p-nixos-system-homelab-pi-26.11.20261223.a70507a`)
 remains the booted and rollback generation until a reboot. See the
-[media stack route notes](../media-stack.md#private-web-route-and-local-jellyfin-access).
+[media verification runbook](../runbooks/media-verification.md#private-web-route-and-local-access-verification-2026-12-27).
 
 ## Consequences
 

@@ -11,7 +11,7 @@ Preserve these intentions:
 
 ## Before changing anything
 
-- Read `ROADMAP.md`, `README.md`, `docs/architecture.md` and the relevant ADRs.
+- Read `ROADMAP.md`, `README.md`, `docs/architecture.md`, `docs/index.md` and the relevant ADRs.
 - Inspect existing code and documentation; preserve unrelated changes.
 - Verify upstream documentation and pinned source for NixOS options, package names and API behaviour. Never invent them.
 - Explain significant trade-offs and update documentation when behaviour or decisions change.
@@ -28,7 +28,7 @@ Preserve these intentions:
 
 ## Security and operations
 
-- For Pi administration, use the direct Access SSH target from the enrolled WARP client. For LAN provisioning or recovery from the install image, use the Pi's current DHCP address and dedicated SSH key. Follow [installation and recovery](docs/installation-and-recovery.md) for both paths.
+- For Pi administration, use the direct Access SSH target from the enrolled WARP client. For LAN provisioning or recovery from the install image, use the Pi's current DHCP address and dedicated SSH key. Follow [installation](docs/installation.md), [operations](docs/operations.md) and [recovery](docs/recovery.md).
 - Never commit plaintext secrets. Use sops-nix and age; host private keys and decrypted values stay outside Git.
 - Do not deploy, flash, rebuild a remote machine, change Cloudflare, or run destructive commands without explicit approval.
 - Do not push to a remote repository without explicit authorization.

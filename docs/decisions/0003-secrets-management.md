@@ -13,7 +13,7 @@ Use sops-nix with age.
 
 - Encrypted sops manifests may be committed under `secrets/`.
 - Each host decrypts only the secrets it needs. Host age private keys and decrypted values stay outside the repository.
-- The operator chose to back up the Pi age identity as a passphrase-encrypted file and store the passphrase separately. SOPS manifests for the Pi target the Pi recipient alone. See the [backup and recovery procedure](../installation-and-recovery.md#age-identities-and-recovery).
+- The operator chose to back up the Pi age identity as a passphrase-encrypted file and store the passphrase separately. SOPS manifests for the Pi target the Pi recipient alone. See the [age identity backup and restore procedure](../recovery.md#age-identity-backup-and-restore).
 - Inject decrypted values as files or systemd credentials rather than plaintext Nix string values in the store.
 - No secret material is provisioned until the real host and its age recipient exist.
 

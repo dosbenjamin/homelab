@@ -1,104 +1,119 @@
 # homelab
 
-Personal, declarative, modular self-hosted infrastructure, built on NixOS.
+Personal, declarative, modular self-hosted infrastructure built on NixOS.
 
-The first use case is an automated media center (Jellyfin, the Arr applications, requests, subtitles and quality automation). The media center is one feature of the homelab, not its entire purpose.
+The first real use case is an automated media center (Jellyfin + *arr stack + Seerr + Bazarr + qBittorrent), but the repository is structured as a general homelab foundation, not a one-off media server.
 
-## Status
+## Current state
 
-The Raspberry Pi 4 runs NixOS from a 29.7 GiB SD card with Ethernet DHCP on
-`end0`. Remote rebuilds and generation rollback have been verified. Routine
-administration uses Cloudflare Access for Infrastructure from an enrolled
-WARP client. The provisioning image uses direct SSH to the Pi's current LAN
-address with a dedicated key. See the [installation and recovery procedure](docs/installation-and-recovery.md).
+- **Host:** `homelab-pi` (Raspberry Pi 4, 4 GiB) running NixOS 26.11 from SD, Ethernet DHCP (`end0`).
+- **Production config:** `.#nixosConfigurations.homelab-pi-jellyfin-usb` (USB media disk mounted at `/srv/homelab-media`; app state on SD).
+- **Access:** private only via Cloudflare Zero Trust (WARP + Tunnel). No public hostnames, no inbound ports.
+- **Admin SSH:** `ssh benjamin@10.201.0.1` (Access for Infrastructure, WARP required).
+- **Web (WARP):** Homepage `http://10.201.0.2:3000`, Jellyfin `http://10.201.0.2:8096`, Seerr `http://10.201.0.2:5055`.
+- **LAN:** Jellyfin only at `http://192.168.0.59:8096` (Chromecast/local playback; DHCP reservation recommended).
+- **Status:** media stack, monitoring, encrypted R2 backups, restore drill, and deterministic Telegram bot are implemented. Physical recovery drill remains pending.
 
-The Pi's encrypted tunnel credential is managed with sops-nix. The
-`Homelab Pi` tunnel carries the SSH infrastructure target and the Jellyfin
-pilot route. Jellyfin playback was verified over WARP. The validated media
-stack is active in [`homelab-pi-media`](docs/media-stack.md): Jellyfin,
-Radarr, Sonarr, Prowlarr, Seerr, Recyclarr, qBittorrent and native Bazarr
-are configured from Git with encrypted credentials and an authorized source.
-M6 observability is active on the production output: the WARP-only Homepage
-dashboard is at `http://10.201.0.2:3000`, health checks run every minute,
-encrypted Restic backups go to Cloudflare R2, and Telegram error alerts and
-backup-failure notifications are active. The restore drill and
-simulated-failure detection were verified on 2026-12-27; see
-[observability and backups](docs/observability-and-backups.md) and the
-[roadmap](ROADMAP.md).
+Details and evidence: [ROADMAP](ROADMAP.md), [docs index](docs/index.md).
 
-## Direction
+## Installation (fresh Pi)
 
-- NixOS and Nix Flakes, with Git as the source of truth and dependencies pinned in `flake.lock`.
-- Reusable modules separate from host-specific hardware, network and identity configuration.
-- ARM64 Raspberry Pi first, with x86-64 and Proxmox support possible later.
-- Native NixOS services first; containers only when they provide a concrete benefit.
-- Declarative application configuration and idempotent API reconciliation where upstream supports it.
-- Secrets encrypted with sops-nix and age, never stored in plaintext.
-- Private remote access through the existing Cloudflare Zero Trust organisation, using WARP/Cloudflare One Client and Tunnel private network routes limited to web panels and pages; privileged SSH access uses Cloudflare Access for Infrastructure. Public exposure is not the default.
-- Low-power operation and evidence-based tuning rather than speculative optimisation.
+### Prerequisites
 
-Detailed decisions and constraints are in [docs/architecture.md](docs/architecture.md) and [docs/decisions](docs/decisions).
+- Nix installed on your admin machine (macOS supported).
+- This repository checked out locally.
+- A Linux builder for `aarch64-linux` when building from macOS.
+- SD card + flasher, Ethernet on the Pi, router/DHCP access for first boot.
+- Provisioning SSH private key matching `hosts/homelab-pi/default.nix` (`~/.ssh/homelab_pi_provisioning` in examples).
+
+### 1. Build the SD image
+
+```sh
+./scripts/build-install-image.sh homelab-pi ~/Downloads
+```
+
+The script builds the pinned flake image and prints a SHA-256 checksum. Verify the checksum before flashing.
+
+### 2. Flash and boot
+
+Flash the generated image to the SD card (use a device-specific command/tool; this is destructive). Boot the Pi on Ethernet and find its current DHCP lease (`<pi-lan-ip>`).
+
+### 3. Bootstrap SSH (LAN, temporary)
+
+```sh
+pi_lan_ip='<current-pi-lan-ip>'
+ssh -o BatchMode=yes -o IdentitiesOnly=yes -i "$HOME/.ssh/homelab_pi_provisioning" \
+  "benjamin@$pi_lan_ip" true
+```
+
+### 4. Provision host age identity
+
+The Pi needs `/var/lib/sops-nix/age-key.txt` before activating a config that decrypts secrets. Generate/restore it, record the `age1...` recipient, and store an encrypted backup outside the Pi.
+
+See: [Recovery: age identity backup and restore](docs/recovery.md#age-identity-backup-and-restore).
+
+### 5. Activate configuration
+
+Bootstrap/base activation over LAN:
+
+```sh
+NIX_SSHOPTS='-o IdentitiesOnly=yes -i ~/.ssh/homelab_pi_provisioning' \
+  nixos-rebuild switch --flake "$PWD#homelab-pi" \
+  --target-host "benjamin@$pi_lan_ip" --elevate=sudo --no-reexec
+```
+
+Production media activation (after Access/WARP is working and secrets are in place):
+
+```sh
+nixos-rebuild switch --flake "${HOMELAB_DIR:-$HOME/homelab}#homelab-pi-jellyfin-usb" \
+  --target-host benjamin@10.201.0.1 --elevate=sudo --no-reexec
+```
+
+Full procedure and caveats: [docs/installation.md](docs/installation.md).
+
+## Common operations
+
+```sh
+./scripts/validate.sh                    # format/check/eval/tests
+ssh benjamin@10.201.0.1 'systemctl --failed --no-pager'
+ssh benjamin@10.201.0.1 'sudo -n cat /run/homelab-health/status.json'
+```
+
+- Rebuild/rollback: [docs/operations.md](docs/operations.md)
+- Recovery/restore/break-glass: [docs/recovery.md](docs/recovery.md)
+- Media stack details: [docs/media-stack.md](docs/media-stack.md)
+- Monitoring/backups: [docs/observability-and-backups.md](docs/observability-and-backups.md)
 
 ## Repository layout
 
-Only directories with current content are present.
-
 ```text
 .
-├── docs/       Architecture and architecture decision records
+├── docs/       Architecture, operations, runbooks, ADRs
 ├── hosts/      Host-specific NixOS configurations
 ├── modules/    Reusable NixOS modules
-├── scripts/    Development and operational utilities
-├── secrets/    Encrypted SOPS manifests
-└── tests/      Validation fixtures
+├── scripts/    Validation/build/backup helpers
+├── secrets/    Encrypted SOPS manifests (no plaintext secrets)
+└── tests/      Nix checks and Python tests
 ```
 
-Custom packages will be added under `packages/` when needed.
+## Security model (summary)
 
-## Validation
+- Secrets are encrypted with **sops-nix + age**; decrypted only on target hosts.
+- Remote access is private by default (Cloudflare WARP/Tunnel).
+- SSH admin uses Access for Infrastructure; provisioning SSH is temporary/LAN-only.
+- No public exposure, no broad LAN tunnel routes, no plaintext secrets in Git.
 
-```sh
-./scripts/validate.sh
-```
-
-The script enables the required Nix experimental features for its own invocation. To format the flake and Nix files:
-
-```sh
-nix --extra-experimental-features 'nix-command flakes' fmt
-```
-
-If the flake files are not yet tracked by Git, pass the working tree explicitly as `path:/absolute/path/to/homelab`.
-
-## Fresh-install image
-
-Build a configured SD-card image for a host in `nixosConfigurations` from the flake (initial host: `homelab-pi`):
-
-```sh
-./scripts/build-install-image.sh <host> [output-dir]
-```
-
-The script evaluates the pinned NixOS inputs (fetching them automatically if missing), builds the `sd-card` image variant and copies the artifact to the output directory (current directory by default), printing its SHA-256 checksum. Override the variant with `NIXOS_IMAGE_VARIANT`.
-
-Install images contain public declarative configuration only. Never bake host private keys, Cloudflare tunnel credentials, API tokens or decrypted secrets into an image. See [ADR 0006](docs/decisions/0006-install-images-from-flake.md).
-
-Building an `aarch64-linux` image on macOS requires a configured Linux builder (local VM or remote SSH builder).
+See [Architecture](docs/architecture.md) and [ADR index](docs/decisions/README.md).
 
 ## Documentation
 
+- [Docs index](docs/index.md)
+- [Installation](docs/installation.md)
+- [Operations](docs/operations.md)
+- [Recovery](docs/recovery.md)
 - [Architecture](docs/architecture.md)
-- [Media stack configuration](docs/media-stack.md)
-- [Observability and backups](docs/observability-and-backups.md)
-- [Lightweight observability and encrypted R2 backups](docs/decisions/0011-observability-and-backups.md)
-- [Telegram error notifications](docs/decisions/0012-telegram-error-notifications.md)
-- [Relaxed French profiles and manual 4K profiles](docs/decisions/0013-relaxed-french-profiles-and-manual-4k.md)
-- [Deterministic Telegram media request bot](docs/decisions/0014-deterministic-telegram-media-bot.md)
-- [Language profiles for VOSTFR and VF requests](docs/decisions/0008-language-profiles.md)
-- [Local Jellyfin access and consolidated web address](docs/decisions/0009-local-jellyfin-and-web-address.md)
-- [Installation and recovery](docs/installation-and-recovery.md)
-- [Architecture decision records](docs/decisions)
+- [Media stack](docs/media-stack.md)
+- [Observability & backups](docs/observability-and-backups.md)
+- [Decisions (ADRs)](docs/decisions/README.md)
 - [Roadmap](ROADMAP.md)
 - [Agent instructions](AGENTS.md)
-
-## Secrets
-
-Never commit plaintext credentials, private keys or tokens. The Pi configuration uses sops-nix and `secrets/cloudflared-homelab-pi.json` for the shared tunnel, `secrets/jellyfin.json` for Jellyfin and `secrets/media-stack.json` for the permanent media services. See the [age identity and recovery procedure](docs/installation-and-recovery.md#age-identities-and-recovery).
